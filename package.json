@@ -1,7 +1,6 @@
-
 {
   "name": "@microdom/mode",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "type": "module",
   "exports": {
     ".": {
@@ -10,7 +9,12 @@
     }
   },
   "types": "./dist/mode.d.ts",
-  "files": ["src", "dist", "README.md", "LICENSE"],
+  "files": [
+    "src",
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "publishConfig": {
     "access": "public"
   },
