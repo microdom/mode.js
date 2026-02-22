@@ -11,8 +11,11 @@
     "./dist/mode.js": "./dist/mode.js",
     "./dist/mode.min.js": "./dist/mode.min.js"
   },
+  "publishConfig": {
+  "access": "public"
+},
   "files": ["src", "dist", "README.md", "LICENSE"],
-  "keywords": ["microdom", "dom", "vanilla", "tiny", "jquery-like"],
+  "keywords": ["microdom", "dom", "vanilla", "tiny", "jquery-like", "jquery-migration"],
   "license": "MIT",
   "repository": {
     "type": "git",
