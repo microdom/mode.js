@@ -38,21 +38,53 @@ Those things can be **built with Mode JS**, but they do not belong inside it.
 ---
 ### Install
 
+**Zero dependencies.** Mode JS ships with no runtime dependencies — the whole core is a single tiny file.
+
 ```bash
 npm install @microdom/mode
 ```
 **Usage**
-```bash
+```js
 import µ from "@microdom/mode"
 // or: import { µ } from "@microdom/mode"
 ```
 
 **CDN**
 ```html
-<script src="https://cdn.jsdelivr.net/gh/microdom/mode.js/dist/mode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/microdom/mode.js@v1.1.0/dist/mode.min.js"></script>
 <script>
   µ("body", { /* ... */ })
 </script>
+```
+
+---
+
+## moveDOM — animation extension
+
+Animations live in a **separate, optional** extension so the core stays tiny.
+Load it and Mode gains slide / fade / animate / show / hide commands plus the
+`offset` / `pos` getters — all chained through the same `µ(...)` call.
+
+**CDN** (load after the core; it self-registers on `µ._ext`):
+```html
+<script src="https://cdn.jsdelivr.net/gh/microdom/mode.js@v1.1.0/dist/mode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/microdom/mode.js@v1.1.0/dist/movedom.min.js"></script>
+```
+
+**ES module** (attach the installer to `µ._ext` explicitly):
+```js
+import µ from "@microdom/mode"
+import install from "@microdom/mode/movedom"
+µ._ext = install
+```
+
+**Usage**
+```js
+µ("#panel", { slideUp:   { t: 300 } })
+µ("#panel", { fadeIn:    { t: 200, fn: () => console.log("done") } })
+µ("#box",   { animate:   { props: { width: 400 }, t: 500, easing: "easeOut" } })
+µ("#box",   { stop: {} })            // cancel running animation
+const off = µ("#box", { offset: null }) // → { top, left }
 ```
 
 

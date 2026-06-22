@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Test / coverage output
+coverage/
+.vitest/
+.vite/
+
+# Scratch / experimental demos (not part of the published package)
+demos/lab/
+
+# OS / editor
+.DS_Store
+Thumbs.db

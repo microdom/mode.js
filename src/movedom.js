@@ -1,0 +1,338 @@
+/*!
+ * moveDOM.js — DOM animation and movement utilities
+ * Hybrid: CSS transitions (slide / fade) + rAF tween (animate / show / hide)
+ * Installed as a µ extension — no standalone _µ() call needed.
+ *
+ *   Script tag / CDN:  load mode.min.js, then movedom.min.js — auto-registers µ._ext.
+ *   ES module:         import install from '@microdom/mode/movedom'; µ._ext = install
+ *
+ * Usage:
+ *   µ('#box', { slideUp:  { t: 300 } })
+ *   µ('#box', { fadeIn:   { t: 200, fn: () => {} } })
+ *   µ('#box', { animate:  { props: { width: 400 }, t: 500, easing: 'easeOut' } })
+ *   const off = µ('#box', { offset: null })   // → { top, left }
+ *
+ * MIT License
+ * Copyright (c) 2025 Silvio Corigliano
+ * https://github.com/microdom/mode.js
+ */
+
+const _dur = { fast: 200, slow: 600 }
+const _t   = t => typeof t === 'string' ? (_dur[t] ?? 400) : (t ?? 400)
+
+const _ease = {
+    linear:    t => t,
+    swing:     t => 0.5 - Math.cos(t * Math.PI) / 2,
+    easeIn:    t => t * t,
+    easeOut:   t => t * (2 - t),
+    easeInOut: t => t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t,
+}
+
+const _unitless = new Set(['opacity', 'zIndex', 'zoom', 'lineHeight', 'fontWeight', 'flex'])
+
+const _queue    = new WeakMap()
+const _stops    = new WeakMap()
+const _timers   = new WeakMap()
+const _pauseFns = new WeakMap()
+
+function _enqueue(el, fn) {
+    if (!_queue.has(el)) _queue.set(el, [])
+    const q = _queue.get(el)
+    return new Promise(resolve => {
+        const entry = () =>
+            Promise.resolve(fn()).then(() => {
+                resolve()
+                q.shift()
+                if (q.length) q[0]()
+            })
+        q.push(entry)
+        if (q.length === 1) entry()
+    })
+}
+
+function _tween(el, props, duration, easingName) {
+    return new Promise(resolve => {
+        const fn    = _ease[easingName] || _ease.swing
+        const cs    = getComputedStyle(el)
+        const start = {}
+        const delta = {}
+        const units = {}
+
+        for (const prop in props) {
+            start[prop] = parseFloat(cs[prop]) || 0
+            const target = props[prop]
+            delta[prop]  = (typeof target === 'string' ? parseFloat(target) : target) - start[prop]
+            units[prop]  = _unitless.has(prop) ? '' : 'px'
+        }
+
+        function run(elapsed) {
+            let startTs = null
+            let rafId
+
+            const frame = ts => {
+                if (!startTs) startTs = ts
+                const total = elapsed + (ts - startTs)
+                const p = Math.min(total / duration, 1)
+                const e = fn(p)
+                for (const prop in props) el.style[prop] = (start[prop] + delta[prop] * e) + units[prop]
+                if (p < 1) {
+                    rafId = requestAnimationFrame(frame)
+                } else {
+                    _stops.delete(el)
+                    _pauseFns.delete(el)
+                    resolve()
+                }
+            }
+
+            rafId = requestAnimationFrame(frame)
+
+            _stops.set(el, (isPause) => {
+                cancelAnimationFrame(rafId)
+                if (isPause) {
+                    const soFar = Math.min(elapsed + (performance.now() - (startTs ?? performance.now())), duration)
+                    _pauseFns.set(el, () => run(soFar))
+                } else {
+                    _pauseFns.delete(el)
+                    resolve()
+                }
+            })
+        }
+
+        run(0)
+    })
+}
+
+// ---------------------------------------------------------------------------
+// install(_el) — µ extension factory
+// Called by µ on each invocation; returns animation methods closed over _el.
+// Usage: µ('#box', { slideUp: { t: 300 } })
+// ---------------------------------------------------------------------------
+function install(_el) {
+    return {
+        slideUp, slideDown, slideToggle,
+        fadeIn, fadeOut, fadeTo, fadeToggle,
+        show, hide, toggle,
+        animate,
+        stop, pause, resume, delay,
+        offset, pos,
+    }
+
+    function slideUp(p) {
+        return _enqueue(_el, () => new Promise(resolve => {
+            const t  = _t(p?.t)
+            const el = _el
+
+            el.setAttribute('data-mode-display', getComputedStyle(el).display)
+            el.style.boxSizing     = 'border-box'
+            el.style.height        = el.offsetHeight + 'px'
+            el.style.overflow      = 'hidden'
+            el.offsetHeight
+            el.style.transition    = `height ${t}ms, margin ${t}ms, padding ${t}ms`
+            el.style.height        = '0'
+            el.style.paddingTop    = '0'
+            el.style.paddingBottom = '0'
+            el.style.marginTop     = '0'
+            el.style.marginBottom  = '0'
+
+            const done = () => {
+                _stops.delete(el); _timers.delete(el)
+                ;['height','padding-top','padding-bottom','margin-top','margin-bottom',
+                  'overflow','transition','box-sizing'].forEach(k => el.style.removeProperty(k))
+                el.style.display = 'none'
+                p?.fn && p.fn(); resolve()
+            }
+
+            const id = setTimeout(done, t)
+            _timers.set(el, id)
+            _stops.set(el, () => {
+                clearTimeout(_timers.get(el))
+                el.style.height = getComputedStyle(el).height
+                el.style.removeProperty('transition')
+                resolve()
+            })
+        }))
+    }
+
+    function slideDown(p) {
+        return _enqueue(_el, () => new Promise(resolve => {
+            const t       = _t(p?.t)
+            const el      = _el
+            const display = getComputedStyle(el).display !== 'none'
+                ? getComputedStyle(el).display
+                : (el.getAttribute('data-mode-display') || 'block')
+
+            el.style.display   = display
+            el.style.boxSizing = 'border-box'
+
+            const naturalHeight = el.scrollHeight
+
+            el.style.overflow      = 'hidden'
+            el.style.height        = '0'
+            el.style.paddingTop    = '0'
+            el.style.paddingBottom = '0'
+            el.style.marginTop     = '0'
+            el.style.marginBottom  = '0'
+            el.offsetHeight
+            el.style.transition = `height ${t}ms, margin ${t}ms, padding ${t}ms`
+            el.style.height     = naturalHeight + 'px'
+            ;['padding-top','padding-bottom','margin-top','margin-bottom']
+                .forEach(k => el.style.removeProperty(k))
+
+            const done = () => {
+                _stops.delete(el); _timers.delete(el)
+                ;['height','overflow','transition','box-sizing'].forEach(k => el.style.removeProperty(k))
+                p?.fn && p.fn(); resolve()
+            }
+
+            const id = setTimeout(done, t)
+            _timers.set(el, id)
+            _stops.set(el, () => {
+                clearTimeout(_timers.get(el))
+                el.style.height = getComputedStyle(el).height
+                el.style.removeProperty('transition')
+                resolve()
+            })
+        }))
+    }
+
+    function slideToggle(p) {
+        return getComputedStyle(_el).display === 'none' ? slideDown(p) : slideUp(p)
+    }
+
+    function fadeOut(p) {
+        return _enqueue(_el, () => new Promise(resolve => {
+            const t  = _t(p?.t)
+            const el = _el
+            el.style.transition = `opacity ${t}ms`
+            el.style.opacity    = '0'
+
+            const done = () => {
+                _stops.delete(el); _timers.delete(el)
+                el.style.display = 'none'
+                el.style.removeProperty('opacity'); el.style.removeProperty('transition')
+                p?.fn && p.fn(); resolve()
+            }
+
+            const id = setTimeout(done, t)
+            _timers.set(el, id)
+            _stops.set(el, () => {
+                clearTimeout(_timers.get(el))
+                el.style.opacity = getComputedStyle(el).opacity
+                el.style.removeProperty('transition')
+                resolve()
+            })
+        }))
+    }
+
+    function fadeIn(p) {
+        return _enqueue(_el, () => new Promise(resolve => {
+            const t  = _t(p?.t)
+            const el = _el
+            el.style.opacity  = '0'
+            el.style.display  = p?.display || 'block'
+            el.offsetHeight
+            el.style.transition = `opacity ${t}ms`
+            el.style.opacity    = '1'
+
+            const done = () => {
+                _stops.delete(el); _timers.delete(el)
+                el.style.removeProperty('transition'); el.style.removeProperty('opacity')
+                p?.fn && p.fn(); resolve()
+            }
+
+            const id = setTimeout(done, t)
+            _timers.set(el, id)
+            _stops.set(el, () => {
+                clearTimeout(_timers.get(el))
+                el.style.opacity = getComputedStyle(el).opacity
+                el.style.removeProperty('transition')
+                resolve()
+            })
+        }))
+    }
+
+    function fadeTo(p) {
+        return _enqueue(_el, () =>
+            _tween(_el, { opacity: p.opacity }, _t(p?.t), 'swing')
+                .then(() => p?.fn && p.fn())
+        )
+    }
+
+    function fadeToggle(p) {
+        return getComputedStyle(_el).display === 'none' ? fadeIn(p) : fadeOut(p)
+    }
+
+    function show(p) {
+        return _enqueue(_el, () => {
+            _el.style.opacity = '0'
+            _el.style.display = p?.display || 'block'
+            return _tween(_el, { opacity: 1 }, _t(p?.t), 'swing').then(() => {
+                _el.style.removeProperty('opacity')
+                p?.fn && p.fn()
+            })
+        })
+    }
+
+    function hide(p) {
+        return _enqueue(_el, () =>
+            _tween(_el, { opacity: 0 }, _t(p?.t), 'swing').then(() => {
+                _el.style.display = 'none'
+                _el.style.removeProperty('opacity')
+                p?.fn && p.fn()
+            })
+        )
+    }
+
+    function toggle(p) {
+        return getComputedStyle(_el).display === 'none' ? show(p) : hide(p)
+    }
+
+    function animate(p) {
+        return _enqueue(_el, () =>
+            _tween(_el, p.props, _t(p?.t), p?.easing || 'swing')
+                .then(() => p?.fn && p.fn())
+        )
+    }
+
+    function stop(p) {
+        const cancel = _stops.get(_el)
+        if (cancel) { cancel(); _stops.delete(_el) }
+        if (p?.clear) _queue.set(_el, [])
+        p?.fn && p.fn()
+    }
+
+    function pause(p) {
+        const cancel = _stops.get(_el)
+        if (cancel) { cancel(true); _stops.delete(_el) }
+        p?.fn && p.fn()
+    }
+
+    function resume(p) {
+        const fn = _pauseFns.get(_el)
+        if (fn) { _pauseFns.delete(_el); fn() }
+        p?.fn && p.fn()
+    }
+
+    function delay(p) {
+        return _enqueue(_el, () => new Promise(resolve =>
+            setTimeout(() => { p?.fn && p.fn(); resolve() }, _t(p?.t))
+        ))
+    }
+
+    function offset() {
+        const r = _el.getBoundingClientRect()
+        return { top: r.top + window.scrollY, left: r.left + window.scrollX }
+    }
+
+    function pos() {
+        return { top: _el.offsetTop, left: _el.offsetLeft }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Expose
+// ---------------------------------------------------------------------------
+if (typeof window !== 'undefined' && window.µ) window.µ._ext = install
+
+export default install
+export { install }
