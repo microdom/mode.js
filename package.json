@@ -1,11 +1,15 @@
 {
   "name": "@microdom/mode",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "type": "module",
   "exports": {
     ".": {
       "types": "./dist/mode.d.ts",
-      "import": "./src/mode.js"
+      "import": "./dist/mode.js"
+    },
+    "./movedom": {
+      "types": "./dist/movedom.d.ts",
+      "import": "./dist/movedom.js"
     }
   },
   "types": "./dist/mode.d.ts",
@@ -15,6 +19,15 @@
     "README.md",
     "LICENSE"
   ],
+  "scripts": {
+    "build:mode": "esbuild src/mode.js --bundle --format=esm --outfile=dist/mode.js --legal-comments=inline && esbuild src/mode.js --bundle --format=iife --minify --outfile=dist/mode.min.js --legal-comments=inline",
+    "build:movedom": "esbuild src/movedom.js --bundle --format=esm --outfile=dist/movedom.js --legal-comments=inline && esbuild src/movedom.js --bundle --format=iife --minify --outfile=dist/movedom.min.js --legal-comments=inline",
+    "build": "npm run build:mode && npm run build:movedom",
+    "prepublishOnly": "npm run build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage"
+  },
   "publishConfig": {
     "access": "public"
   },
@@ -34,5 +47,11 @@
   "bugs": {
     "url": "https://github.com/microdom/mode.js/issues"
   },
-  "homepage": "https://github.com/microdom/mode.js#readme"
+  "homepage": "https://github.com/microdom/mode.js#readme",
+  "devDependencies": {
+    "@vitest/coverage-v8": "^2.0.0",
+    "esbuild": "^0.25.0",
+    "jsdom": "^25.0.0",
+    "vitest": "^2.0.0"
+  }
 }

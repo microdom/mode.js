@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>mode.js — Documentation</title>
+  <link rel="stylesheet" href="https://unpkg.com/prismjs@1.29.0/themes/prism-tomorrow.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f0f13;
+      color: #c8c8d8;
+      font-size: 15px;
+      line-height: 1.65;
+    }
+
+    /* ── Mobile top bar ───────────────────────────────── */
+    .topbar {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 52px;
+      background: #13131a;
+      border-bottom: 1px solid #22222f;
+      align-items: center;
+      padding: 0 1rem;
+      gap: 1rem;
+      z-index: 200;
+    }
+    .topbar-logo { font-size: .95rem; font-weight: 700; color: #fff; }
+    .topbar-logo span { color: #7c6bff; }
+    .burger {
+      background: none;
+      border: none;
+      color: #aaa;
+      font-size: 1.3rem;
+      cursor: pointer;
+      padding: .3rem .5rem;
+      line-height: 1;
+      border-radius: 5px;
+      transition: background .15s;
+    }
+    .burger:hover { background: #1e1e2a; }
+
+    /* ── Overlay ──────────────────────────────────────── */
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.55);
+      z-index: 99;
+    }
+    .overlay.show { display: block; }
+
+    /* ── Shell ────────────────────────────────────────── */
+    .shell {
+      display: grid;
+      grid-template-columns: 220px 1fr 200px;
+      min-height: 100vh;
+    }
+
+    /* ── Left nav ─────────────────────────────────────── */
+    .nav {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: #13131a;
+      border-right: 1px solid #1e1e2a;
+      padding: 1.5rem 0 2rem;
+      scrollbar-width: thin;
+      scrollbar-color: #2a2a3a transparent;
+    }
+    .nav::-webkit-scrollbar { width: 3px; }
+    .nav::-webkit-scrollbar-thumb { background: #2a2a3a; }
+
+    .nav-logo {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #fff;
+      padding: 0 1.2rem 1.5rem;
+    }
+    .nav-logo span { color: #7c6bff; }
+
+    /* lib label */
+    .nav-lib {
+      font-size: .6rem;
+      font-weight: 700;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: #333;
+      padding: .8rem 1.2rem .3rem;
+    }
+    .nav-lib + .nav-lib { margin-top: .3rem; }
+
+    /* collapsible group */
+    .nav-group { border-bottom: 1px solid #1a1a22; }
+
+    .nav-group-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: .45rem 1.2rem;
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #666;
+      font-size: .82rem;
+      font-family: system-ui, sans-serif;
+      text-align: left;
+      transition: color .12s, background .12s;
+    }
+    .nav-group-btn:hover { color: #bbb; background: #191922; }
+    .nav-group.active .nav-group-btn { color: #a090ff; }
+
+    .nav-group-btn .arrow {
+      font-size: .65rem;
+      opacity: .5;
+      transition: transform .2s;
+      flex-shrink: 0;
+    }
+    .nav-group.open .nav-group-btn .arrow { transform: rotate(90deg); opacity: 1; }
+
+    /* items inside group */
+    .nav-items {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height .22s ease;
+    }
+    .nav-group.open .nav-items { max-height: 600px; }
+
+    .nav-items a {
+      display: block;
+      padding: .24rem 1.2rem .24rem 1.8rem;
+      font-size: .8rem;
+      color: #555;
+      text-decoration: none;
+      font-family: 'Fira Mono', 'Consolas', monospace;
+      transition: color .1s, background .1s;
+    }
+    .nav-items a:hover { color: #ccc; background: #171720; }
+    .nav-items a.active { color: #7c6bff; }
+
+    /* ── Main content ─────────────────────────────────── */
+    .content {
+      min-width: 0;
+    }
+
+    .page {
+      display: none;
+      padding: 3rem 3.5rem 6rem;
+      max-width: 800px;
+    }
+    .page.active { display: block; }
+
+    /* page header */
+    .page-header {
+      margin-bottom: 2.5rem;
+      padding-bottom: 1.2rem;
+      border-bottom: 1px solid #1e1e2a;
+    }
+    .page-header .lib-tag {
+      font-size: .68rem;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: #7c6bff;
+      margin-bottom: .4rem;
+    }
+    .page-header h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -.01em;
+    }
+    .page-header p { color: #666; font-size: .88rem; margin-top: .4rem; }
+
+    /* method card */
+    .method {
+      margin-bottom: 2.5rem;
+      scroll-margin-top: 1.5rem;
+    }
+    .method + .method {
+      padding-top: 2.2rem;
+      border-top: 1px solid #161620;
+    }
+
+    .method-head {
+      display: flex;
+      align-items: baseline;
+      gap: .65rem;
+      margin-bottom: .5rem;
+      flex-wrap: wrap;
+    }
+    .method-head h3 {
+      font-family: 'Fira Mono', 'Consolas', monospace;
+      font-size: 1rem;
+      color: #a088ff;
+      font-weight: 600;
+    }
+    .badge {
+      font-size: .58rem;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      padding: .14rem .42rem;
+      border-radius: 4px;
+      font-family: system-ui, sans-serif;
+    }
+    .ba { background: #1a2a1a; color: #5c9c5c; }
+    .bs { background: #1e1e2e; color: #7c6bff; }
+
+    .method > p {
+      font-size: .87rem;
+      color: #999;
+      margin-bottom: .85rem;
+      max-width: 660px;
+    }
+
+    .params { margin-bottom: .9rem; }
+    .param {
+      display: grid;
+      grid-template-columns: 100px 90px 1fr;
+      gap: .4rem .9rem;
+      font-size: .81rem;
+      margin-bottom: .28rem;
+      align-items: baseline;
+    }
+    .pn { font-family: 'Fira Mono','Consolas',monospace; color: #e0a060; }
+    .pt { font-family: 'Fira Mono','Consolas',monospace; color: #7c6bff; font-size: .77rem; }
+    .pd { color: #666; }
+
+    pre[class*="language-"] {
+      margin: 0;
+      border-radius: 8px;
+      font-size: .79rem !important;
+      background: #0c0c10 !important;
+      border: 1px solid #1e1e2e;
+      padding: 1rem 1.2rem !important;
+    }
+    code[class*="language-"] {
+      font-family: 'Fira Mono','Consolas',monospace !important;
+      font-size: .79rem !important;
+    }
+    p code, .pd code {
+      background: #1a1a28;
+      color: #c9a8ff;
+      padding: .1em .36em;
+      border-radius: 3px;
+      font-family: 'Fira Mono','Consolas',monospace;
+      font-size: .82em;
+    }
+
+    /* intro box on moveDOM pages */
+    .intro-box {
+      background: #111118;
+      border: 1px solid #1e1e2e;
+      border-radius: 8px;
+      padding: 1.1rem 1.3rem;
+      margin-bottom: 2rem;
+      font-size: .85rem;
+      color: #888;
+    }
+    .intro-box .params { margin-bottom: 0; }
+
+    /* ── Right TOC ────────────────────────────────────── */
+    .toc {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 3rem 1.1rem 2rem 1.3rem;
+      border-left: 1px solid #1a1a26;
+      scrollbar-width: thin;
+      scrollbar-color: #2a2a3a transparent;
+    }
+    .toc::-webkit-scrollbar { width: 3px; }
+    .toc::-webkit-scrollbar-thumb { background: #2a2a3a; }
+    .toc h6 {
+      font-size: .6rem;
+      font-weight: 700;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+      color: #3a3a50;
+      margin-bottom: .8rem;
+    }
+    .toc-links a {
+      display: block;
+      font-size: .77rem;
+      color: #444;
+      text-decoration: none;
+      padding: .19rem 0 .19rem .65rem;
+      border-left: 2px solid transparent;
+      font-family: 'Fira Mono','Consolas',monospace;
+      transition: color .12s, border-color .12s;
+      white-space: nowrap;
+    }
+    .toc-links a:hover { color: #999; }
+    .toc-links a.active { color: #7c6bff; border-left-color: #7c6bff; }
+
+    /* ── Responsive ───────────────────────────────────── */
+
+    /* Tablet — hide right TOC */
+    @media (max-width: 1100px) {
+      .shell { grid-template-columns: 220px 1fr; }
+      .toc { display: none; }
+    }
+
+    /* Mobile — hide nav, show topbar */
+    @media (max-width: 720px) {
+      .shell { display: block; padding-top: 52px; }
+
+      .topbar { display: flex; }
+
+      .nav {
+        position: fixed;
+        top: 0; left: 0;
+        height: 100vh;
+        width: 240px;
+        z-index: 100;
+        transform: translateX(-100%);
+        transition: transform .24s ease;
+        padding-top: 3.5rem;
+      }
+      .nav.open { transform: translateX(0); }
+
+      .page { padding: 1.8rem 1.2rem 4rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Mobile top bar -->
+<header class="topbar">
+  <button class="burger" id="burger" aria-label="Menu">&#9776;</button>
+  <span class="topbar-logo">mode<span>.js</span></span>
+</header>
+
+<!-- Mobile overlay -->
+<div class="overlay" id="overlay"></div>
+
+<div class="shell">
+
+<!-- ══════════════════ LEFT NAV ══════════════════ -->
+<nav class="nav" id="nav">
+  <div class="nav-logo">mode<span>.js</span></div>
+
+  <div class="nav-lib">µ — mode.js</div>
+
+  <div class="nav-group" data-page="mu-core">
+    <button class="nav-group-btn" onclick="go('mu-core')">
+      Core <span class="arrow">›</span>
+    </button>
+    <div class="nav-items">
+      <a href="#mu-selector">µ() selector</a>
+    </div>
+  </div>
+
+  <div class="nav-group" data-page="mu-dom">
+    <button class="nav-group-btn" onclick="go('mu-dom')">
+      DOM <span class="arrow">›</span>
+    </button>
+    <div class="nav-items">
+      <a href="#mu-html">html</a>
+      <a href="#mu-text">text</a>
+      <a href="#mu-insert">insert</a>
+      <a href="#mu-after">after</a>
+      <a href="#mu-wrap">wrap</a>
+    </div>
+  </div>
+
+  <div class="nav-group" data-page="mu-events">
+    <button class="nav-group-btn" onclick="go('mu-events')">
+      Events <span class="arrow">›</span>
+    </button>
+    <div class="nav-items">
+      <a href="#mu-on">on</a>
+      <a href="#mu-each">each</a>
+      <a href="#mu-proceed">proceed</a>
+    </div>
+  </div>
+
+  <div class="nav-group" data-page="mu-traversal">
+    <button class="nav-group-btn" onclick="go('mu-traversal')">
+      Traversal <span class="arrow">›</span>
+    </button>
+    <div class="nav-items">
+      <a href="#mu-find">find</a>
+      <a href="#mu-prevnext">prev / next</a>
+      <a href="#mu-parents">parents</a>
+      <a href="#mu-children">children / childs</a>
+      <a href="#mu-siblings">siblings</a>
+      <a href="#mu-filter">filter</a>
+      <a href="#mu-firstlast">first / last</a>
+    </div>
+  </div>
+
+  <div class="nav-group" data-page="mu-style">
+    <button class="nav-group-btn" onclick="go('mu-style')">
+      Style &amp; Attrs <span class="arrow">›</span>
+    </button>
+    <div class="nav-items">
+      <a href="#mu-css">css</a>
+      <a href="#mu-classes">classes</a>
+      <a href="#mu-attr">attr</a>
+    </div>
+  </div>
+
+  <div class="nav-group" data-page="mu-statics">
+    <button class="nav-group-btn" onclick="go('mu-statics')">
+      Statics <span class="arrow">›</span>
+    </button>
+    <div class="nav-items">
+      <a href="#mu-e">µ.e — event</a>
+      <a href="#mu-l">µ.l — listen</a>
+      <a href="#mu-d">µ.d — dispatch</a>
+      <a href="#mu-t">µ.t — target</a>
+      <a href="#mu-a">µ.a — array</a>
+      <a href="#mu-ax">µ.ax — ajax</a>
+    </div>
+  </div>
+
+  <div class="nav-lib" style="margin-top:.5rem">moveDOM — _µ()</div>
+
+  <div class="nav-group" data-page="md-slide">
+    <button class="nav-group-btn" onclick="go('md-slide')">
+      Slide <span class="arrow">›</span>
+    </button>
+    <div class="nav-items">
+      <a href="#md-slideUp">slideUp</a>
+      <a href="#md-slideDown">slideDown</a>
+      <a href="#md-slideToggle">slideToggle</a>
+    </div>
+  </div>
+
+  <div class="nav-group" data-page="md-fade">
+    <button class="nav-group-btn" onclick="go('md-fade')">
+      Fade <span class="arrow">›</span>
+    </button>
+    <div class="nav-items">
+      <a href="#md-fadeIn">fadeIn</a>
+      <a href="#md-fadeOut">fadeOut</a>
+      <a href="#md-fadeToggle">fadeToggle</a>
+      <a href="#md-fadeTo">fadeTo</a>
+    </div>
+  </div>
+
+  <div class="nav-group" data-page="md-show">
+    <button class="nav-group-btn" onclick="go('md-show')">
+      Show / Hide <span class="arrow">›</span>
+    </button>
+    <div class="nav-items">
+      <a href="#md-show-method">show</a>
+      <a href="#md-hide">hide</a>
+      <a href="#md-toggle">toggle</a>
+    </div>
+  </div>
+
+  <div class="nav-group" data-page="md-animate">
+    <button class="nav-group-btn" onclick="go('md-animate')">
+      Animation <span class="arrow">›</span>
+    </button>
+    <div class="nav-items">
+      <a href="#md-animate-method">animate</a>
+    </div>
+  </div>
+
+  <div class="nav-group" data-page="md-control">
+    <button class="nav-group-btn" onclick="go('md-control')">
+      Control <span class="arrow">›</span>
+    </button>
+    <div class="nav-items">
+      <a href="#md-stop">stop</a>
+      <a href="#md-pause">pause</a>
+      <a href="#md-resume">resume</a>
+      <a href="#md-delay">delay</a>
+    </div>
+  </div>
+
+  <div class="nav-group" data-page="md-utils">
+    <button class="nav-group-btn" onclick="go('md-utils')">
+      Utilities <span class="arrow">›</span>
+    </button>
+    <div class="nav-items">
+      <a href="#md-wrap">wrap</a>
+      <a href="#md-offset">offset</a>
+      <a href="#md-pos">pos</a>
+      <a href="#md-firstlast">first / last</a>
+    </div>
+  </div>
+</nav>
+
+
+<!-- ══════════════════ CONTENT ══════════════════ -->
+<main class="content">
+
+  <!-- ═══ PAGE: µ Core ═══════════════════════════════ -->
+  <div class="page active" id="page-mu-core">
+    <div class="page-header">
+      <div class="lib-tag">µ — mode.js</div>
+      <h1>Core Selector</h1>
+      <p>The µ() function is the single entry point for element selection and DOM commands.</p>
+    </div>
+
+    <section class="method" id="mu-selector" data-label="µ()">
+      <div class="method-head"><h3>µ(el, fns?)</h3><span class="badge bs">sync</span></div>
+      <p>Selects one or more elements and optionally runs a set of commands on them. Returns the element(s) or the last command result.</p>
+      <div class="params">
+        <div class="param"><span class="pn">el — string</span><span class="pt"></span><span class="pd"><code>'#id'</code> → querySelector · <code>'/.cls/'</code> slash-wrapped → querySelectorAll · <code>'&lt;tag&gt;'</code> → create from HTML</span></div>
+        <div class="param"><span class="pn">el — Element</span><span class="pt"></span><span class="pd">Pass an existing element directly</span></div>
+        <div class="param"><span class="pn">el — Array</span><span class="pt"></span><span class="pd"><code>['selector', contextEl]</code> — query scoped inside a context element</span></div>
+        <div class="param"><span class="pn">fns</span><span class="pt">object?</span><span class="pd">Commands to run: <code>{ methodName: params, … }</code></span></div>
+      </div>
+      <pre><code class="language-js">µ('#app')                         // single element (querySelector)
+µ('/.card/')                      // all .card elements (querySelectorAll)
+µ(['.item', '#list'])             // .item scoped inside #list
+µ('&lt;div class="box"&gt;&lt;/div&gt;')     // create element from HTML string
+
+// Select + run commands
+µ('#title', { text: 'Hello' })
+µ('/.item/', { css: { opacity: '0.4' } })
+
+// Multiple commands in one call
+µ('#btn', {
+  css:     { fontWeight: 'bold' },
+  classes: { add: 'active' }
+})</code></pre>
+    </section>
+  </div>
+
+
+  <!-- ═══ PAGE: µ DOM ════════════════════════════════ -->
+  <div class="page" id="page-mu-dom">
+    <div class="page-header">
+      <div class="lib-tag">µ — mode.js</div>
+      <h1>DOM</h1>
+      <p>Set content, insert nodes, and restructure the DOM.</p>
+    </div>
+
+    <section class="method" id="mu-html" data-label="html">
+      <div class="method-head"><h3>html</h3><span class="badge bs">sync</span></div>
+      <p>Sets <code>innerHTML</code> on the selected element(s).</p>
+      <pre><code class="language-js">µ('#container', { html: '&lt;p&gt;Hello &lt;b&gt;world&lt;/b&gt;&lt;/p&gt;' })
+µ('/.card/', { html: '&lt;span&gt;updated&lt;/span&gt;' })   // applies to all</code></pre>
+    </section>
+
+    <section class="method" id="mu-text" data-label="text">
+      <div class="method-head"><h3>text</h3><span class="badge bs">sync</span></div>
+      <p>Sets <code>textContent</code>. Safer than <code>html</code> — no HTML parsing, no XSS risk.</p>
+      <pre><code class="language-js">µ('#status', { text: 'Loading…' })
+µ('/.label/', { text: 'click me' })</code></pre>
+    </section>
+
+    <section class="method" id="mu-insert" data-label="insert">
+      <div class="method-head"><h3>insert</h3><span class="badge bs">sync</span></div>
+      <p>Appends an HTML string or existing element as the last child of the selection.</p>
+      <pre><code class="language-js">µ('#list', { insert: '&lt;li&gt;New item&lt;/li&gt;' })
+
+const el = µ('&lt;div class="row"&gt;&lt;/div&gt;')
+µ('#table', { insert: el })</code></pre>
+    </section>
+
+    <section class="method" id="mu-after" data-label="after">
+      <div class="method-head"><h3>after</h3><span class="badge bs">sync</span></div>
+      <p>Inserts a node immediately after the selected element in the DOM.</p>
+      <pre><code class="language-js">const hint = µ('&lt;span class="hint"&gt;required&lt;/span&gt;')
+µ('#email', { after: hint })</code></pre>
+    </section>
+
+    <section class="method" id="mu-wrap" data-label="wrap">
+      <div class="method-head"><h3>wrap</h3><span class="badge bs">sync</span></div>
+      <p>Wraps the element (or each element in a NodeList) inside a shallow clone of the given wrapper.</p>
+      <pre><code class="language-js">const card = µ('&lt;div class="card"&gt;&lt;/div&gt;')
+µ('#content', { wrap: card })
+
+// NodeList — each element gets its own clone
+µ('/.item/', { wrap: card })</code></pre>
+    </section>
+  </div>
+
+
+  <!-- ═══ PAGE: µ Events ═════════════════════════════ -->
+  <div class="page" id="page-mu-events">
+    <div class="page-header">
+      <div class="lib-tag">µ — mode.js</div>
+      <h1>Events &amp; Iteration</h1>
+      <p>Attach event listeners and iterate over selections.</p>
+    </div>
+
+    <section class="method" id="mu-on" data-label="on">
+      <div class="method-head"><h3>on</h3><span class="badge bs">sync</span></div>
+      <p>Attaches event listeners. Supports single events, multiple names, and delegated listeners.</p>
+      <div class="params">
+        <div class="param"><span class="pn">p.e</span><span class="pt">string|string[]</span><span class="pd">Event name(s)</span></div>
+        <div class="param"><span class="pn">p.fn</span><span class="pt">function</span><span class="pd">Handler function</span></div>
+        <div class="param"><span class="pn">p.l</span><span class="pt">object|object[]</span><span class="pd">Delegated: <code>{ tg: Element, fn }</code></span></div>
+      </div>
+      <pre><code class="language-js">// Single event
+µ('#btn', { on: { e: 'click', fn: e => console.log(e) } })
+
+// Multiple events — same handler
+µ('#input', { on: { e: ['focus', 'blur'], fn: e => console.log(e.type) } })
+
+// NodeList — each element gets the listener
+µ('/.btn/', { on: { e: 'click', fn(e) { console.log(e.currentTarget.id) } } })
+
+// Array of configs
+µ('#el', { on: [
+  { e: 'mouseenter', fn: () => show() },
+  { e: 'mouseleave', fn: () => hide() }
+] })</code></pre>
+    </section>
+
+    <section class="method" id="mu-each" data-label="each">
+      <div class="method-head"><h3>each</h3><span class="badge bs">sync</span></div>
+      <p>Iterates over a NodeList or single element, calling the callback for each node.</p>
+      <pre><code class="language-js">µ('/.item/', { each: el => console.log(el.dataset.id) })</code></pre>
+    </section>
+
+    <section class="method" id="mu-proceed" data-label="proceed">
+      <div class="method-head"><h3>proceed</h3><span class="badge bs">sync</span></div>
+      <p>Replaces the internal selection with the return value of the callback. Useful for custom traversal.</p>
+      <pre><code class="language-js">µ('#child', { proceed: el => el.closest('.section') })</code></pre>
+    </section>
+  </div>
+
+
+  <!-- ═══ PAGE: µ Traversal ══════════════════════════ -->
+  <div class="page" id="page-mu-traversal">
+    <div class="page-header">
+      <div class="lib-tag">µ — mode.js</div>
+      <h1>Traversal</h1>
+      <p>Navigate the DOM relative to the current selection.</p>
+    </div>
+
+    <section class="method" id="mu-find" data-label="find">
+      <div class="method-head"><h3>find</h3><span class="badge bs">sync</span></div>
+      <p>Searches within the current element for descendants matching a selector. Slash-wrap for all matches.</p>
+      <pre><code class="language-js">µ('#card', { find: '.title' })     // first match
+µ('#list', { find: '/.item/' })    // all matches</code></pre>
+    </section>
+
+    <section class="method" id="mu-prevnext" data-label="prev / next">
+      <div class="method-head"><h3>prev / next</h3><span class="badge bs">sync</span></div>
+      <p>Moves selection to the previous or next sibling element. Optional CSS filter walks until a match is found.</p>
+      <pre><code class="language-js">µ('#item2', { prev: null })           // immediate previous sibling
+µ('#item2', { next: null })           // immediate next sibling
+µ('#item2', { next: '.active' })      // next sibling matching .active</code></pre>
+    </section>
+
+    <section class="method" id="mu-parents" data-label="parents">
+      <div class="method-head"><h3>parents</h3><span class="badge bs">sync</span></div>
+      <p>Collects all ancestor elements up to the document root. Optional CSS filter.</p>
+      <pre><code class="language-js">µ('#child', { parents: null })
+µ('#child', { parents: '.section' })</code></pre>
+    </section>
+
+    <section class="method" id="mu-children" data-label="children / childs">
+      <div class="method-head"><h3>children / childs</h3><span class="badge bs">sync</span></div>
+      <p><code>children</code> uses <code>.children</code> (elements only). <code>childs</code> uses <code>.childNodes</code> (includes text nodes). Both accept an optional CSS filter.</p>
+      <pre><code class="language-js">µ('#nav', { children: null })        // direct child elements
+µ('#nav', { children: 'a' })         // only &lt;a&gt; children
+µ('#nav', { childs: null })          // includes text nodes</code></pre>
+    </section>
+
+    <section class="method" id="mu-siblings" data-label="siblings">
+      <div class="method-head"><h3>siblings / siblingsAll</h3><span class="badge bs">sync</span></div>
+      <p><code>siblings</code> excludes the element itself. <code>siblingsAll</code> includes it.</p>
+      <pre><code class="language-js">µ('#tab2', { siblings: null })
+µ('#tab2', { siblings: '.active' })
+µ('#tab2', { siblingsAll: null })</code></pre>
+    </section>
+
+    <section class="method" id="mu-filter" data-label="filter">
+      <div class="method-head"><h3>filter</h3><span class="badge bs">sync</span></div>
+      <p>Filters a NodeList to elements matching a CSS selector.</p>
+      <pre><code class="language-js">µ('/.item/', { filter: '.active' })</code></pre>
+    </section>
+
+    <section class="method" id="mu-firstlast" data-label="first / last">
+      <div class="method-head"><h3>first / last</h3><span class="badge bs">sync</span></div>
+      <p>Narrows a NodeList to its first or last element. <code>first</code> accepts an optional CSS filter.</p>
+      <pre><code class="language-js">µ('/.card/', { first: null })
+µ('/.card/', { first: '.featured' })
+µ('/.card/', { last: null })</code></pre>
+    </section>
+  </div>
+
+
+  <!-- ═══ PAGE: µ Style ══════════════════════════════ -->
+  <div class="page" id="page-mu-style">
+    <div class="page-header">
+      <div class="lib-tag">µ — mode.js</div>
+      <h1>Style &amp; Attributes</h1>
+      <p>Set inline styles, manipulate classes, and read/write HTML attributes.</p>
+    </div>
+
+    <section class="method" id="mu-css" data-label="css">
+      <div class="method-head"><h3>css</h3><span class="badge bs">sync</span></div>
+      <p>Sets inline CSS properties. Keys are camelCase property names.</p>
+      <pre><code class="language-js">µ('#box', { css: { width: '200px', opacity: '0.5', backgroundColor: '#222' } })
+µ('/.item/', { css: { display: 'none' } })</code></pre>
+    </section>
+
+    <section class="method" id="mu-classes" data-label="classes">
+      <div class="method-head"><h3>classes</h3><span class="badge bs">sync</span></div>
+      <p>Manipulates CSS classes. Supports <code>add</code>, <code>remove</code>, and <code>toggle</code> — each accepts a class name or an array.</p>
+      <pre><code class="language-js">µ('#btn', { classes: { add: 'active' } })
+µ('#btn', { classes: { remove: ['active', 'open'] } })
+µ('#btn', { classes: { toggle: 'visible' } })
+
+// NodeList
+µ('/.tab/', { classes: { remove: 'active' } })</code></pre>
+    </section>
+
+    <section class="method" id="mu-attr" data-label="attr">
+      <div class="method-head"><h3>attr</h3><span class="badge bs">sync</span></div>
+      <p>Get, set, remove, or toggle HTML attributes. Keys: <code>set</code> · <code>get</code> · <code>del</code> · <code>has</code> · <code>tog</code> · <code>list</code>.</p>
+      <pre><code class="language-js">µ('#img',   { attr: { set: { src: '/logo.png', alt: 'Logo' } } })
+µ('#input', { attr: { del: 'disabled' } })
+µ('#panel', { attr: { tog: 'hidden' } })</code></pre>
+    </section>
+  </div>
+
+
+  <!-- ═══ PAGE: µ Statics ════════════════════════════ -->
+  <div class="page" id="page-mu-statics">
+    <div class="page-header">
+      <div class="lib-tag">µ — mode.js</div>
+      <h1>Static Helpers</h1>
+      <p>Utility methods attached directly to µ. No element selection needed.</p>
+    </div>
+
+    <section class="method" id="mu-e" data-label="µ.e">
+      <div class="method-head"><h3>µ.e(name, detail?, bubbles?)</h3><span class="badge bs">sync</span></div>
+      <p>Creates a <code>CustomEvent</code>. Pass <code>bubbles: false</code> for a plain <code>Event</code>.</p>
+      <pre><code class="language-js">const ev  = µ.e('app:ready', { version: '2.0' })
+const ev2 = µ.e('close', null, false)   // plain Event, no bubbling</code></pre>
+    </section>
+
+    <section class="method" id="mu-l" data-label="µ.l">
+      <div class="method-head"><h3>µ.l(node, event, fn)</h3><span class="badge bs">sync</span></div>
+      <p>Shorthand for <code>node.addEventListener(event, fn)</code>.</p>
+      <pre><code class="language-js">µ.l(document, 'keydown', e => console.log(e.key))
+µ.l(window,   'resize',  onResize)</code></pre>
+    </section>
+
+    <section class="method" id="mu-d" data-label="µ.d">
+      <div class="method-head"><h3>µ.d(event, node?)</h3><span class="badge bs">sync</span></div>
+      <p>Dispatches an event on a node.</p>
+      <pre><code class="language-js">µ.d(µ.e('app:update', { data }), document.getElementById('root'))</code></pre>
+    </section>
+
+    <section class="method" id="mu-t" data-label="µ.t">
+      <div class="method-head"><h3>µ.t(event, selector?)</h3><span class="badge bs">sync</span></div>
+      <p>Returns <code>event.target</code> after calling <code>preventDefault()</code> and <code>stopPropagation()</code>. With a selector returns <code>target.closest(selector)</code>.</p>
+      <pre><code class="language-js">btn.addEventListener('click', e => {
+  const el   = µ.t(e)             // target, propagation stopped
+  const card = µ.t(e, '.card')   // closest .card ancestor
+})</code></pre>
+    </section>
+
+    <section class="method" id="mu-a" data-label="µ.a">
+      <div class="method-head"><h3>µ.a(obj, type?)</h3><span class="badge bs">sync</span></div>
+      <p>Converts objects or array-likes. No type: <code>Object.entries()</code>. <code>'array'</code>: <code>Array.from()</code>. Also <code>'keys'</code> / <code>'values'</code>.</p>
+      <pre><code class="language-js">µ.a({ a: 1, b: 2 })             // [['a',1],['b',2]]
+µ.a(nodeList, 'array')          // [...nodeList]
+µ.a({ a: 1, b: 2 }, 'keys')    // ['a','b']</code></pre>
+    </section>
+
+    <section class="method" id="mu-ax" data-label="µ.ax">
+      <div class="method-head"><h3>µ.ax(options)</h3><span class="badge ba">async</span></div>
+      <p>XHR-based AJAX. Returns a Promise → <code>{ response, status, xhr }</code>. Auto-serialises JSON bodies and parses JSON responses.</p>
+      <div class="params">
+        <div class="param"><span class="pn">url</span><span class="pt">string</span><span class="pd">Request URL</span></div>
+        <div class="param"><span class="pn">method</span><span class="pt">string?</span><span class="pd">HTTP verb (default <code>'GET'</code>)</span></div>
+        <div class="param"><span class="pn">data</span><span class="pt">object?</span><span class="pd">Body (POST) or query params (GET)</span></div>
+        <div class="param"><span class="pn">headers</span><span class="pt">object?</span><span class="pd">Additional request headers</span></div>
+      </div>
+      <pre><code class="language-js">const { response } = await µ.ax({ url: '/api/items', data: { page: 2 } })
+
+await µ.ax({ url: '/api/save', method: 'POST', data: { name: 'Alice' } })</code></pre>
+    </section>
+  </div>
+
+
+  <!-- ═══ PAGE: moveDOM Slide ════════════════════════ -->
+  <div class="page" id="page-md-slide">
+    <div class="page-header">
+      <div class="lib-tag">moveDOM — _µ()</div>
+      <h1>Slide</h1>
+      <p>Height-based CSS transition animations. Handles padding &amp; margin, saves display state.</p>
+    </div>
+
+    <div class="intro-box">
+      <strong style="color:#aaa;font-size:.82rem">Common params</strong>
+      <div class="params" style="margin-top:.6rem">
+        <div class="param"><span class="pn">p.el</span><span class="pt">Element</span><span class="pd">Target element</span></div>
+        <div class="param"><span class="pn">p.t</span><span class="pt">number|string</span><span class="pd">Duration ms · <code>'fast'</code> 200 · <code>'slow'</code> 600 · default 400</span></div>
+        <div class="param"><span class="pn">p.fn</span><span class="pt">function?</span><span class="pd">Callback when animation completes</span></div>
+      </div>
+    </div>
+
+    <section class="method" id="md-slideUp" data-label="slideUp">
+      <div class="method-head"><h3>slideUp</h3><span class="badge ba">async</span></div>
+      <p>Collapses height to zero then sets <code>display:none</code>. Saves the original display value for <code>slideDown</code>.</p>
+      <pre><code class="language-js">_µ({ slideUp: { el, t: 400 } })
+_µ({ slideUp: { el, t: 'fast', fn: () => el.remove() } })</code></pre>
+    </section>
+
+    <section class="method" id="md-slideDown" data-label="slideDown">
+      <div class="method-head"><h3>slideDown</h3><span class="badge ba">async</span></div>
+      <p>Expands from zero to natural height. Restores the display value saved by <code>slideUp</code>.</p>
+      <pre><code class="language-js">_µ({ slideDown: { el, t: 400 } })
+_µ({ slideDown: { el, t: 'slow', fn: () => console.log('open') } })</code></pre>
+    </section>
+
+    <section class="method" id="md-slideToggle" data-label="slideToggle">
+      <div class="method-head"><h3>slideToggle</h3><span class="badge ba">async</span></div>
+      <p>Calls <code>slideUp</code> if visible, <code>slideDown</code> if hidden.</p>
+      <pre><code class="language-js">_µ({ slideToggle: { el, t: 300 } })</code></pre>
+    </section>
+  </div>
+
+
+  <!-- ═══ PAGE: moveDOM Fade ═════════════════════════ -->
+  <div class="page" id="page-md-fade">
+    <div class="page-header">
+      <div class="lib-tag">moveDOM — _µ()</div>
+      <h1>Fade</h1>
+      <p>Opacity-based CSS transition animations.</p>
+    </div>
+
+    <section class="method" id="md-fadeIn" data-label="fadeIn">
+      <div class="method-head"><h3>fadeIn</h3><span class="badge ba">async</span></div>
+      <p>Sets <code>display</code> then transitions opacity 0 → 1.</p>
+      <div class="params">
+        <div class="param"><span class="pn">p.display</span><span class="pt">string?</span><span class="pd">Display value to restore (default <code>'block'</code>)</span></div>
+      </div>
+      <pre><code class="language-js">_µ({ fadeIn: { el, t: 400 } })
+_µ({ fadeIn: { el, t: 300, display: 'flex' } })</code></pre>
+    </section>
+
+    <section class="method" id="md-fadeOut" data-label="fadeOut">
+      <div class="method-head"><h3>fadeOut</h3><span class="badge ba">async</span></div>
+      <p>Transitions opacity 0, then sets <code>display:none</code>.</p>
+      <pre><code class="language-js">_µ({ fadeOut: { el, t: 400 } })
+_µ({ fadeOut: { el, t: 200, fn: () => el.remove() } })</code></pre>
+    </section>
+
+    <section class="method" id="md-fadeToggle" data-label="fadeToggle">
+      <div class="method-head"><h3>fadeToggle</h3><span class="badge ba">async</span></div>
+      <p>Fades in or out based on current visibility.</p>
+      <pre><code class="language-js">_µ({ fadeToggle: { el, t: 300 } })</code></pre>
+    </section>
+
+    <section class="method" id="md-fadeTo" data-label="fadeTo">
+      <div class="method-head"><h3>fadeTo</h3><span class="badge ba">async</span></div>
+      <p>rAF tween to a specific opacity value. Does not hide the element afterward.</p>
+      <div class="params">
+        <div class="param"><span class="pn">p.opacity</span><span class="pt">number</span><span class="pd">Target opacity 0–1</span></div>
+      </div>
+      <pre><code class="language-js">_µ({ fadeTo: { el, t: 600, opacity: 0.3 } })
+_µ({ fadeTo: { el, t: 400, opacity: 1   } })</code></pre>
+    </section>
+  </div>
+
+
+  <!-- ═══ PAGE: moveDOM Show/Hide ════════════════════ -->
+  <div class="page" id="page-md-show">
+    <div class="page-header">
+      <div class="lib-tag">moveDOM — _µ()</div>
+      <h1>Show / Hide</h1>
+      <p>rAF opacity tween combined with display toggling.</p>
+    </div>
+
+    <section class="method" id="md-show-method" data-label="show">
+      <div class="method-head"><h3>show</h3><span class="badge ba">async</span></div>
+      <p>Sets <code>display</code> then tweens opacity 0 → 1.</p>
+      <div class="params">
+        <div class="param"><span class="pn">p.display</span><span class="pt">string?</span><span class="pd">Display value (default <code>'block'</code>)</span></div>
+      </div>
+      <pre><code class="language-js">_µ({ show: { el, t: 300 } })
+_µ({ show: { el, t: 300, display: 'grid' } })</code></pre>
+    </section>
+
+    <section class="method" id="md-hide" data-label="hide">
+      <div class="method-head"><h3>hide</h3><span class="badge ba">async</span></div>
+      <p>Tweens opacity to 0 then sets <code>display:none</code>.</p>
+      <pre><code class="language-js">_µ({ hide: { el, t: 300 } })
+_µ({ hide: { el, t: 200, fn: () => cleanup() } })</code></pre>
+    </section>
+
+    <section class="method" id="md-toggle" data-label="toggle">
+      <div class="method-head"><h3>toggle</h3><span class="badge ba">async</span></div>
+      <p>Calls <code>show</code> or <code>hide</code> based on current visibility.</p>
+      <pre><code class="language-js">_µ({ toggle: { el, t: 300 } })</code></pre>
+    </section>
+  </div>
+
+
+  <!-- ═══ PAGE: moveDOM Animate ══════════════════════ -->
+  <div class="page" id="page-md-animate">
+    <div class="page-header">
+      <div class="lib-tag">moveDOM — _µ()</div>
+      <h1>Animation</h1>
+      <p>Generic rAF tween engine for any numeric CSS property.</p>
+    </div>
+
+    <section class="method" id="md-animate-method" data-label="animate">
+      <div class="method-head"><h3>animate</h3><span class="badge ba">async</span></div>
+      <p>Tweens any set of numeric CSS properties simultaneously. Reads current computed values as start points. Returns a Promise that resolves on completion.</p>
+      <div class="params">
+        <div class="param"><span class="pn">p.props</span><span class="pt">object</span><span class="pd">Map of <code>camelCaseProp: targetValue</code></span></div>
+        <div class="param"><span class="pn">p.easing</span><span class="pt">string?</span><span class="pd"><code>'swing'</code> (default) · <code>'linear'</code> · <code>'easeIn'</code> · <code>'easeOut'</code> · <code>'easeInOut'</code></span></div>
+        <div class="param"><span class="pn">p.fn</span><span class="pt">function?</span><span class="pd">Callback on completion</span></div>
+      </div>
+      <pre><code class="language-js">// Single property
+_µ({ animate: { el, props: { width: 300 }, t: 500 } })
+
+// Multiple properties — simultaneous, same easing curve
+_µ({ animate: { el, props: { left: 200, top: 100, opacity: 0.8 }, t: 600 } })
+
+// With easing and callback
+_µ({ animate: {
+  el,
+  props:  { width: 400, height: 300 },
+  t:      800,
+  easing: 'easeInOut',
+  fn:     () => console.log('done')
+} })
+
+// Queue — runs sequentially on the same element
+_µ({ animate: { el, props: { width: 300 }, t: 400 } })
+_µ({ animate: { el, props: { width: 100 }, t: 400 } })
+
+// Await
+await _µ({ animate: { el, props: { opacity: 0 }, t: 300 } })
+el.remove()</code></pre>
+    </section>
+  </div>
+
+
+  <!-- ═══ PAGE: moveDOM Control ══════════════════════ -->
+  <div class="page" id="page-md-control">
+    <div class="page-header">
+      <div class="lib-tag">moveDOM — _µ()</div>
+      <h1>Control</h1>
+      <p>Manage running and queued animations.</p>
+    </div>
+
+    <section class="method" id="md-stop" data-label="stop">
+      <div class="method-head"><h3>stop</h3><span class="badge bs">sync</span></div>
+      <p>Freezes the running animation at its current position. <code>clear:true</code> also empties the pending queue.</p>
+      <div class="params">
+        <div class="param"><span class="pn">p.clear</span><span class="pt">boolean?</span><span class="pd">Clear remaining queue (default false)</span></div>
+        <div class="param"><span class="pn">p.fn</span><span class="pt">function?</span><span class="pd">Fires immediately after stopping</span></div>
+      </div>
+      <pre><code class="language-js">_µ({ stop: { el } })                    // freeze, queue intact
+_µ({ stop: { el, clear: true } })       // freeze + clear queue
+_µ({ stop: { el, clear: true, fn: () => reset() } })</code></pre>
+    </section>
+
+    <section class="method" id="md-pause" data-label="pause">
+      <div class="method-head"><h3>pause</h3><span class="badge bs">sync</span></div>
+      <p>Pauses a rAF tween mid-flight, saving the elapsed position. No effect on CSS-transition methods.</p>
+      <pre><code class="language-js">_µ({ animate: { el, props: { width: 500 }, t: 2000 } })
+setTimeout(() => _µ({ pause:  { el } }), 600)
+setTimeout(() => _µ({ resume: { el } }), 1600)</code></pre>
+    </section>
+
+    <section class="method" id="md-resume" data-label="resume">
+      <div class="method-head"><h3>resume</h3><span class="badge bs">sync</span></div>
+      <p>Resumes a paused rAF tween from exactly where it stopped. No-op if not paused.</p>
+      <pre><code class="language-js">_µ({ resume: { el } })</code></pre>
+    </section>
+
+    <section class="method" id="md-delay" data-label="delay">
+      <div class="method-head"><h3>delay</h3><span class="badge ba">async</span></div>
+      <p>Inserts a timed pause into the queue. The next animation waits until this resolves.</p>
+      <div class="params">
+        <div class="param"><span class="pn">p.t</span><span class="pt">number</span><span class="pd">Pause duration ms</span></div>
+        <div class="param"><span class="pn">p.fn</span><span class="pt">function?</span><span class="pd">Fires when the delay expires</span></div>
+      </div>
+      <pre><code class="language-js">_µ({ fadeOut: { el, t: 300 } })
+_µ({ delay:   { el, t: 1000 } })
+_µ({ fadeIn:  { el, t: 300 } })</code></pre>
+    </section>
+  </div>
+
+
+  <!-- ═══ PAGE: moveDOM Utilities ════════════════════ -->
+  <div class="page" id="page-md-utils">
+    <div class="page-header">
+      <div class="lib-tag">moveDOM — _µ()</div>
+      <h1>Utilities</h1>
+      <p>DOM wrapping, position queries, and list helpers.</p>
+    </div>
+
+    <section class="method" id="md-wrap" data-label="wrap">
+      <div class="method-head"><h3>wrap</h3><span class="badge bs">sync</span></div>
+      <p>Wraps an element or NodeList inside shallow clones of a wrapper element.</p>
+      <div class="params">
+        <div class="param"><span class="pn">p.el</span><span class="pt">Element|NodeList</span><span class="pd">Target(s) to wrap</span></div>
+        <div class="param"><span class="pn">p.wrp</span><span class="pt">Element</span><span class="pd">Wrapper template (cloned per element)</span></div>
+      </div>
+      <pre><code class="language-js">const div = document.createElement('div')
+div.className = 'box-wrap'
+_µ({ wrap: { el: document.querySelectorAll('.box'), wrp: div } })</code></pre>
+    </section>
+
+    <section class="method" id="md-offset" data-label="offset">
+      <div class="method-head"><h3>offset</h3><span class="badge bs">sync</span></div>
+      <p>Returns <code>{ top, left }</code> relative to the document (scroll-aware).</p>
+      <pre><code class="language-js">const { top, left } = _µ({ offset: el })
+console.log(`top: ${top}px  left: ${left}px`)</code></pre>
+    </section>
+
+    <section class="method" id="md-pos" data-label="pos">
+      <div class="method-head"><h3>pos</h3><span class="badge bs">sync</span></div>
+      <p>Returns <code>{ top, left }</code> relative to the offset parent (<code>offsetTop</code> / <code>offsetLeft</code>).</p>
+      <pre><code class="language-js">const { top, left } = _µ({ pos: el })</code></pre>
+    </section>
+
+    <section class="method" id="md-firstlast" data-label="first / last">
+      <div class="method-head"><h3>first / last</h3><span class="badge bs">sync</span></div>
+      <p>Returns the first or last item from an array or NodeList.</p>
+      <pre><code class="language-js">const items = document.querySelectorAll('.item')
+const first = _µ({ first: items })
+const last  = _µ({ last:  items })</code></pre>
+    </section>
+  </div>
+
+</main>
+
+
+<!-- ══════════════════ RIGHT TOC ═════════════════ -->
+<aside class="toc" id="toc">
+  <h6>On this page</h6>
+  <div class="toc-links" id="toc-links"></div>
+</aside>
+
+</div><!-- .shell -->
+
+<script src="https://unpkg.com/prismjs@1.29.0/prism.js"></script>
+<script src="dist/mode.js"></script>
+<script src="mde.js"></script>
+</body>
+</html>

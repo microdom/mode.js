@@ -1,3 +1,4 @@
+// src/mode.js
 /*!
  * Mode.js — Microdom Mode
  * MIT License
@@ -5,4 +6,365 @@
  * https://github.com/microdom/mode.js
  * https://microdom.dev/mode
  */
-export default function µ(a,b){function c(a){a.forEach(a=>a.setAttribute(`µicro`,"\xB5")),K=d(`/[µicro]/`),K.forEach(a=>a.removeAttribute(`µicro`))}function d(a){a=i(a)?G(a):a;const b=(a,b)=>"/"==a.at(0)&&"/"==a.at(-1)?b.querySelectorAll(a.replace(/^\/|\/$/g,"")):b.querySelector(a);if(g(a)||h(a))return a;if(f(a)){let d,e;return i(a[1])?e=document.querySelector(a[1]):g(a[1])&&(e=a[1]),i(a[0])?(d=a[0],b(d,e)):g(a[0])?a:console.error("Array error")}return j(a)?m(a):i(a)?b(a,document):void 0}function f(a){return Array.isArray(a)}function g(a){return a instanceof HTMLElement}function h(a){return NodeList.prototype.isPrototypeOf(a)}function i(a){return"string"==typeof a||a instanceof String}function j(a){return"<"===a[0]&&">"===a[a.length-1]}function k(a){return!!i(a)&&void(h(K)||f(K)?K.forEach(b=>b.innerHTML=a):K.innerHTML=a)}function l(a){return!!i(a)&&void(h(K)||f(K)?K.forEach(b=>b.textContent=a):K.textContent=a)}function m(a){let b=J("div",{},"","");return b.insertAdjacentHTML("beforeend",a.replace(/\s+/g," ")),b.firstChild}function n(a){j(a)?K.insertAdjacentHTML("beforeend",a.replace(/\s+/g," ")):g(a)&&K.appendChild(a)}function o(a){const b=(a,b,c=null)=>{c=!c?K:c,console.log(c,"\xB7\xB7\xB7\xB7"),h(c)||f(c)?c.forEach(c=>c.addEventListener(a,b,!1)):c.addEventListener(a,b,!1)},c=a=>{a.e&&(f(a.e)?a.e.forEach(c=>b(c,a.fn)):b(a.e,a.fn)),a.l&&(f(a.l)?a.l.forEach(c=>b(a.e,c.fn,c.tg)):b(a.e,a.l.fn,a.l.tg))};f(a)?a.forEach(a=>c(a)):c(a)}function e(a){h(K)||f(K)?K.forEach(a):a(K)}function p(a){K=a(K)}function q(a){const b=(a,b)=>"/"==a.at(0)&&"/"==a.at(-1)?b.querySelectorAll(a.replace(/^\/|\/$/g,"")):b.querySelector(a);let c,e=document.createElement("div");h(K)||f(K)?K.forEach(d=>{c=b(a,d),null!=c&&e.append(c)}):K=d([a,K]),0<e.childNodes.length&&(K=e.childNodes)}function r(a){if(h(K))return!1;if(a){let b=K.previousElementSibling;for(;b&&!b.matches(a);)b=b.previousElementSibling;K=b}else K=K.previousElementSibling}function s(a){if(h(K))return!1;if(a){let b=K.nextElementSibling;for(;b&&!b.matches(a);)b=b.nextElementSibling;K=b}else K=K.nextElementSibling}function t(b){if(!g(K))return!1;const c=[];for(a=K;(a=a.parentNode)&&a!==document;)!b||a.matches(b)?c.push(a):D;K=c}function u(a){if(!g(K))return!1;let b=[];for(const c of K.childNodes)g(c)&&(!a||c.matches(a))?b.push(c):D;c(b)}function v(a){return!!g(K)&&void K.parentNode.insertBefore(a,K.nextSibling)}function w(b){return!!g(K)&&void(a=[...K.children].filter(a=>b?a.matches(b):a),c(a))}function x(a){if(!h(K)&&!f(K))return null;let b;i(a)?K.forEach(c=>c.matches(a)?b=c:D):K.forEach(a=>b=a),K=b}function y(a){if(!h(K)&&!f(K))return null;if(i(a))try{K.forEach(b=>{if(b.matches(a))throw K=b,"break"})}catch(a){if("break"!==a)throw a}else try{K.forEach((a,b)=>{if(0===b)throw K=a,"break"})}catch(a){if("break"!==a)throw a}}function z(b){return!!g(K)&&void(a=[...K.parentNode.children].filter(a=>b?a.matches(b):a),c(a))}function A(b){return!!g(K)&&void(a=[...K.parentNode.children].filter(a=>b?a.matches(b)&&a!==K:a!==K),c(a))}function B(b){return!!(h(K)&&b)&&void(a=[...K].filter(a=>a.matches(b)),c(a))}function C(a){const b=(a,b)=>{a.parentElement.insertBefore(b,a),b.appendChild(a)};h(K)||f(K)?K.forEach(c=>b(c,a.cloneNode())):b(K,a.cloneNode())}const D=null,E="[\\x20\\t\\r\\n\\f]",F=new RegExp("^"+E+"+|((?:^|[^\\\\])(?:\\\\.)*)"+E+"+$","g"),G=a=>a.replace(/^\s\s*/,"").replace(/\s\s*$/,"").replace(/(\r\n|\n|\r)/gm,"").replace(/>\s+</g,"><"),H=(a,b=null)=>b?"array"==b?Array.from(a):Object[b](a):Object.entries(a),I={html:k,text:l,insert:n,on:o,each:e,proceed:p,find:q,css:function(a){const b=(a,b)=>{h(K)||f(K)?K.forEach(c=>c.style[a]=b):K.style[a]=b};Object.keys(a).map(c=>b(c,a[c]))},classes:function(a){const b=(a,b)=>{const c=(a,b,c)=>{f(c)?c.forEach(c=>a.classList[b](c)):a.classList[b](c)};h(K)||f(K)?K.forEach(d=>c(d,a,b)):c(K,a,b)};Object.keys(a).map(c=>b(c,a[c]))},clss:function(a){const b=(a,b)=>{const c=(a,b,c)=>{f(c)?c.forEach(c=>a.classList[b](c)):a.classList[b](c)};h(K)||f(K)?K.forEach(d=>c(d,a,b)):c(K,a,b)};Object.keys(a).map(c=>b(c,a[c]))},attr:function(a){const b=(a,b,c)=>{"set"===b?a.setAttribute(H(c)[0][0],H(c)[0][1]):"get"===b?a.getAttribute(c):"del"===b?a.removeAttribute(c):"has"===b?a.hasAttribute(c):"tog"===b?a.toggleAttribute(c):"list"===b?a.getAttributeNames():void 0},c=(a,c)=>{const d=(a,c,d)=>{f(d)?d.forEach(d=>b(a,c,d)):b(a,c,d)};h(K)||f(K)?K.forEach(b=>d(b,a,c)):d(K,a,c)};Object.keys(a).map(b=>c(b,a[b]))},prev:r,next:s,parents:t,childs:u,after:v,children:w,last:x,first:y,siblingsAll:z,siblings:A,filter:B,wrap:C},J=(a,b,c)=>{function d(a){return"object"==typeof a?Object.keys(a).map(b=>`${b}:${a[b]}`).join(";"):a}let e=document.createElement(a);for(const f in b)e.setAttribute(f,d(b[f]));if(c){let a=document.createTextNode(c);e.appendChild(a)}for(const d in u)e.appendChild(u[d]);return e};let K=a===D?a:d(a);if(!!b)for(let[a,c]of Object.entries(b))a=a.replace(/_/g,""),K&&"function"==typeof I[a]?I[a](c):null;return f(K)&&0===K.length?D:K}function moveDOM(fns){function isArr(a){return Array.isArray(a)}function isEl(a){return a instanceof HTMLElement}function isList(a){return NodeList.prototype.isPrototypeOf(a)}function isStr(a){return"string"==typeof a||a instanceof String}function wrap(a){const b=(a,b)=>{a.parentElement.insertBefore(b,a),b.appendChild(a)};isList(a.el)?a.el.forEach(c=>b(c,a.wrp.cloneNode())):b(a.el,a.wrp.cloneNode())}function slideUp(a){let b={transitionProperty:"height, margin, padding",transitionDuration:a.t+"ms",boxSizing:"border-box",height:a.el.offsetHeight+"px"};µ(a.el,{css:b}),a.el.offsetHeight,µ(a.el,{css:{overflow:"hidden",height:0,paddingTop:0,paddingBottom:0,marginTop:0,marginBottom:0}}),setTimeout(()=>{["height","padding-top","padding-bottom","margin-top","margin-bottom","overflow","transition-duration","transition-property"].forEach(b=>a.el.style.removeProperty(b)),a.el.style.display="none",a.fn?a.fn():_},a.t)}function slideDown(a){let b=getComputedStyle(a.el).display;"none"===b&&(b="block"),a.el.style.display=b;let c=a.el.offsetHeight;const d=Math.ceil(a.t*(c/200));console.log("time >>",d);µ(a.el,{css:{overflow:"hidden",height:0,paddingTop:0,paddingBottom:0,marginTop:0,marginBottom:0}}),a.el.offsetHeight,µ(a.el,{css:{boxSizing:"border-box",transitionProperty:"height, margin, padding",transitionDuration:d+"ms",height:c+"px"}});["padding-top","padding-bottom","margin-top","margin-bottom"].forEach(b=>a.el.style.removeProperty(b));setTimeout(()=>{["height","overflow","transition-duration","transition-property"].forEach(b=>a.el.style.removeProperty(b)),a.fn?a.fn():_},d)}function slideToggle(a){"none"===getComputedStyle(a.el).display?slideDown(a):slideUp(a)}function offset(a){let b=a.getBoundingClientRect(),c=document.body;_return={top:b.top+c.scrollTop,left:b.left+c.scrollLeft}}function pos(a){let b=a.getBoundingClientRect(),c=document.body;_return={top:b.top+c.scrollTop,left:b.left+c.scrollLeft}}function last(a){_return=a.length?a[a.length-1]:_}function first(a){_return=a.length?a[0]:_}const _=null;let _return;if(fns)for(let[fn,params]of Object.entries(fns))fn=fn.replace(/_/g,""),"function"==typeof eval(fn)?eval(fn)(params):null;return _return?_return:void 0}µ.e=(a,c=null,d=!0)=>d?new CustomEvent(a,{detail:c,bubbles:d}):new Event(a),µ.l=(a,b,c)=>a.addEventListener(b,c),µ.d=(a,b=null)=>b?b.dispatchEvent(a):null,µ.t=(a,b=null)=>(a.preventDefault(),a.stopPropagation(),b)?µ(a.target.closest(b)):a.target,µ.a=(a,b=null)=>b?"array"==b?Array.from(a):Object[b](a):Object.entries(a),µ.ar=µ.a,µ.ax=a=>new Promise((b,c)=>{const d=new XMLHttpRequest,e=a.method?a.method.toUpperCase():"GET";let f=a.url||"";const g="GET"===e,h=a.headers||{};if(g&&a.data){const b=new URLSearchParams(a.data).toString();f+=(f.includes("?")?"&":"?")+b}for(let a in d.open(e,f,!0),h)d.setRequestHeader(a,h[a]);h["Content-Type"]||a.data instanceof FormData||"GET"===e||d.setRequestHeader("Content-Type","application/json"),a.timeout&&(d.timeout=a.timeout),d.onload=()=>{const a=200<=d.status&&300>d.status;let e=d.responseText;try{e=JSON.parse(e)}catch(a){}a?b({response:e,status:d.status,xhr:d}):c({error:d.statusText,status:d.status,xhr:d})},d.onerror=()=>{c({error:d.statusText,status:d.status,xhr:d})};let i=null;!g&&a.data&&(a.data instanceof FormData?i=a.data:i=JSON.stringify(a.data)),d.send(i)}),"undefined"!=typeof window&&(window._=null,window.html=String.raw,window.µ=µ,window._µ=moveDOM); export { µ };
+function isArr(e2) {
+  return Array.isArray(e2);
+}
+function isEl(e2) {
+  return e2 instanceof HTMLElement;
+}
+function isList(e2) {
+  return NodeList.prototype.isPrototypeOf(e2);
+}
+function isStr(e2) {
+  return typeof e2 === "string" || e2 instanceof String;
+}
+function isHtml(e2) {
+  return e2[0] === "<" && e2[e2.length - 1] === ">";
+}
+function \u00B5(el, fns) {
+  const _ = null;
+  const roneTag = /^<([a-z][^\/\0>:\x20\t\r\n\f]*)[\x20\t\r\n\f]*\/?>(?:<\/\1>|)$/i;
+  const rhtml = /<|&#?\w+;/;
+  const rtagName = /<([a-z][^\/\0>\x20\t\r\n\f]*)/i;
+  const whitespace = "[\\x20\\t\\r\\n\\f]";
+  const rtrim = new RegExp("^" + whitespace + "+|((?:^|[^\\\\])(?:\\\\.)*)" + whitespace + "+$", "g");
+  const tr = (s) => s.replace(/^\s\s*/, "").replace(/\s\s*$/, "").replace(/(\r\n|\n|\r)/gm, "").replace(/>\s+</g, "><");
+  const arr = (b, n = null) => n ? n == "array" ? Array.from(b) : Object[n](b) : Object.entries(b);
+  function el_(s) {
+    s.forEach((e2) => e2.setAttribute(`_modekey`, "1"));
+    _el = getEl(`/[_modekey]/`);
+    _el.forEach((e2) => e2.removeAttribute(`_modekey`));
+  }
+  const nodeDom = (t, att, tx, ch) => {
+    let o = document.createElement(t);
+    function val(v) {
+      return typeof v !== "object" ? v : Object.keys(v).map((e2) => `${e2}:${v[e2]}`).join(";");
+    }
+    for (const key in att) o.setAttribute(key, val(att[key]));
+    if (tx) {
+      let newtext = document.createTextNode(tx);
+      o.appendChild(newtext);
+    }
+    for (const key in ch) o.appendChild(ch[key]);
+    return o;
+  };
+  let _el = el !== _ ? getEl(el) : el;
+  const ext = typeof \u00B5._ext === "function" ? \u00B5._ext(_el) : {};
+  const __ = {
+    html,
+    text,
+    insert,
+    on,
+    each,
+    proceed,
+    find,
+    css,
+    classes,
+    clss,
+    attr,
+    prev,
+    next,
+    parents,
+    childs,
+    after,
+    children,
+    last,
+    first,
+    siblingsAll,
+    siblings,
+    filter,
+    wrap,
+    ...ext
+  };
+  if (!!fns) {
+    for (let [fn, p] of Object.entries(fns)) {
+      fn = fn.replace(/_/g, "");
+      if (_el && typeof __[fn] === "function") {
+        const result = __[fn](p);
+        if (result !== void 0) return result;
+      }
+    }
+  }
+  function getEl(e2) {
+    e2 = isStr(e2) ? tr(e2) : e2;
+    const sel = (s, c) => s.at(0) == "/" && s.at(-1) == "/" ? c.querySelectorAll(s.replace(/^\/|\/$/g, "")) : c.querySelector(s);
+    if (isEl(e2) || isList(e2)) {
+      return e2;
+    } else if (isArr(e2)) {
+      let s, c;
+      if (isStr(e2[1])) {
+        c = document.querySelector(e2[1]);
+      } else if (isEl(e2[1])) {
+        c = e2[1];
+      }
+      if (isStr(e2[0])) {
+        s = e2[0];
+        return sel(s, c);
+      }
+      if (isEl(e2[0])) {
+        return e2;
+      }
+      return console.error("Array error");
+    } else if (isHtml(e2)) {
+      return parseHTML(e2);
+    } else if (isStr(e2)) {
+      return sel(e2, document);
+    }
+  }
+  function html(p) {
+    const first2 = isList(_el) || isArr(_el) ? _el[0] : _el;
+    if (p === null) return first2?.innerHTML ?? null;
+    if (!isStr(p)) return;
+    isList(_el) || isArr(_el) ? _el.forEach((el2) => el2.innerHTML = p) : _el.innerHTML = p;
+  }
+  function text(p) {
+    const first2 = isList(_el) || isArr(_el) ? _el[0] : _el;
+    if (p === null) return first2?.textContent ?? null;
+    if (!isStr(p)) return;
+    isList(_el) || isArr(_el) ? _el.forEach((el2) => el2.textContent = p) : _el.textContent = p;
+  }
+  function parseHTML(p) {
+    let o = nodeDom("div", {}, "", "");
+    o.insertAdjacentHTML("beforeend", p.replace(/\s+/g, " "));
+    return o.firstChild;
+  }
+  function insert(p) {
+    if (isHtml(p)) _el.insertAdjacentHTML("beforeend", p.replace(/\s+/g, " "));
+    else if (isEl(p)) _el.appendChild(p);
+  }
+  function on(p) {
+    const add = (e2, fn, el2 = null) => {
+      el2 = !!el2 ? el2 : _el;
+      isList(el2) || isArr(el2) ? el2.forEach((l) => l.addEventListener(e2, fn, false)) : el2.addEventListener(e2, fn, false);
+    };
+    const ctm = (c, t, fn) => {
+      _el.addEventListener(e, fn, false);
+    };
+    const on2 = (o) => {
+      if (o.e)
+        isArr(o.e) ? o.e.forEach((n) => add(n, o.fn)) : add(o.e, o.fn);
+      if (o.l) {
+        isArr(o.l) ? o.l.forEach((n) => add(o.e, n.fn, n.tg)) : add(o.e, o.l.fn, o.l.tg);
+      }
+    };
+    isArr(p) ? p.forEach((e2) => on2(e2)) : on2(p);
+  }
+  function each(p) {
+    isList(_el) || isArr(_el) ? _el.forEach(p) : p(_el);
+  }
+  function proceed(p) {
+    _el = p(_el);
+  }
+  function find(p) {
+    const xel = (s, c) => s.at(0) == "/" && s.at(-1) == "/" ? c.querySelectorAll(s.replace(/^\/|\/$/g, "")) : c.querySelector(s);
+    let n, found = document.createElement("div");
+    isList(_el) || isArr(_el) ? _el.forEach((el2) => {
+      n = xel(p, el2);
+      if (n != null) found.append(n);
+    }) : _el = getEl([p, _el]);
+    if (found.childNodes.length > 0) _el = found.childNodes;
+  }
+  function css(p) {
+    const add = (s, v) => {
+      isList(_el) || isArr(_el) ? _el.forEach((el2) => el2.style[s] = v) : _el.style[s] = v;
+    };
+    Object.keys(p).map((k) => add(k, p[k]));
+  }
+  function classes(p) {
+    const first2 = isList(_el) || isArr(_el) ? _el[0] : _el;
+    if (p === null) return [...first2.classList];
+    for (const [k, v] of Object.entries(p)) {
+      if (k === "has") return first2.classList.contains(v);
+      if (k === "list") return [...first2.classList];
+      const apply = (el2) => isArr(v) ? v.forEach((i) => el2.classList[k](i)) : el2.classList[k](v);
+      isList(_el) || isArr(_el) ? _el.forEach(apply) : apply(_el);
+    }
+  }
+  function clss(p) {
+    return classes(p);
+  }
+  function attr(p) {
+    const first2 = isList(_el) || isArr(_el) ? _el[0] : _el;
+    const explicit = ["set", "get", "del", "has", "tog", "list"];
+    const bin = (el2, s, v) => {
+      switch (s) {
+        case "set":
+          el2.setAttribute(arr(v)[0][0], arr(v)[0][1]);
+          break;
+        case "get":
+          return el2.getAttribute(v);
+        case "del":
+          el2.removeAttribute(v);
+          break;
+        case "has":
+          return el2.hasAttribute(v);
+        case "tog":
+          el2.toggleAttribute(v);
+          break;
+        case "list":
+          return el2.getAttributeNames();
+      }
+    };
+    const reads = {};
+    let hasRead = false;
+    for (const [k, v] of Object.entries(p)) {
+      if (explicit.includes(k)) {
+        const result = bin(first2, k, v);
+        if (result !== void 0) return result;
+      } else if (v === null) {
+        reads[k] = first2.getAttribute(k);
+        hasRead = true;
+      } else {
+        isList(_el) || isArr(_el) ? _el.forEach((el2) => el2.setAttribute(k, v)) : _el.setAttribute(k, v);
+      }
+    }
+    if (hasRead) return Object.keys(reads).length === 1 ? Object.values(reads)[0] : reads;
+  }
+  function prev(p) {
+    if (isList(_el)) return false;
+    if (p) {
+      let prev2 = _el.previousElementSibling;
+      while (prev2 && !prev2.matches(p)) prev2 = prev2.previousElementSibling;
+      _el = prev2;
+    } else {
+      _el = _el.previousElementSibling;
+    }
+  }
+  function next(p) {
+    if (isList(_el)) return false;
+    if (p) {
+      let next2 = _el.nextElementSibling;
+      while (next2 && !next2.matches(p)) next2 = next2.nextElementSibling;
+      _el = next2;
+    } else {
+      _el = _el.nextElementSibling;
+    }
+  }
+  function parents(p) {
+    if (!isEl(_el)) return false;
+    const parents2 = [];
+    el = _el;
+    while ((el = el.parentNode) && el !== document) {
+      !p || el.matches(p) ? parents2.push(el) : _;
+    }
+    _el = parents2;
+  }
+  function childs(p) {
+    if (!isEl(_el)) return false;
+    let el2 = [];
+    for (const e2 of _el.childNodes) {
+      isEl(e2) && (!p || e2.matches(p)) ? el2.push(e2) : _;
+    }
+    el_(el2);
+  }
+  function after(p) {
+    if (!isEl(_el)) return false;
+    _el.parentNode.insertBefore(p, _el.nextSibling);
+  }
+  function children(p) {
+    if (!isEl(_el)) return false;
+    el = [..._el.children].filter((child) => p ? child.matches(p) : child);
+    el_(el);
+  }
+  function last(p) {
+    if (!isList(_el) && !isArr(_el)) return null;
+    let child;
+    isStr(p) ? _el.forEach((e2) => e2.matches(p) ? child = e2 : _) : _el.forEach((e2) => child = e2);
+    _el = child;
+  }
+  function first(p) {
+    if (!isList(_el) && !isArr(_el)) return null;
+    if (!isStr(p)) return _el = _el[0] ?? null;
+    for (const el2 of _el) {
+      if (el2.matches(p)) return _el = el2;
+    }
+    return _el = null;
+  }
+  function siblingsAll(p) {
+    if (!isEl(_el)) return false;
+    el = [..._el.parentNode.children].filter((child) => p ? child.matches(p) : child);
+    el_(el);
+  }
+  function siblings(p) {
+    if (!isEl(_el)) return false;
+    el = [..._el.parentNode.children].filter((child) => p ? child.matches(p) && child !== _el : child !== _el);
+    el_(el);
+  }
+  function filter(p) {
+    if (!isList(_el) || !p) return false;
+    el = [..._el].filter((item) => item.matches(p));
+    el_(el);
+  }
+  function wrap(p) {
+    const add = (e2, w) => {
+      e2.parentElement.insertBefore(w, e2);
+      w.appendChild(e2);
+    };
+    isList(_el) || isArr(_el) ? _el.forEach((e2) => add(e2, p.cloneNode())) : add(_el, p.cloneNode());
+  }
+  return isArr(_el) && _el.length === 0 ? _ : _el;
+}
+\u00B5.e = (e2, d = null, b = true) => b ? new CustomEvent(e2, { detail: d, bubbles: b }) : new Event(e2);
+\u00B5.l = (n, e2, fn) => n.addEventListener(e2, fn);
+\u00B5.d = (e2, n = null) => n ? n.dispatchEvent(e2) : null;
+\u00B5.t = (e2, o = null) => (e2.preventDefault(), e2.stopPropagation(), o) ? \u00B5(e2.target.closest(o)) : e2.target;
+\u00B5.a = (b, t = null) => t ? t == "array" ? Array.from(b) : Object[t](b) : Object.entries(b);
+\u00B5.ar = \u00B5.a;
+\u00B5.ax = (options) => {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const method = options.method ? options.method.toUpperCase() : "GET";
+    let url = options.url || "";
+    const isGet = method === "GET";
+    const headers = options.headers || {};
+    if (isGet && options.data) {
+      const queryString = new URLSearchParams(options.data).toString();
+      url += (url.includes("?") ? "&" : "?") + queryString;
+    }
+    xhr.open(method, url, true);
+    for (let key in headers) {
+      xhr.setRequestHeader(key, headers[key]);
+    }
+    if (!headers["Content-Type"] && !(options.data instanceof FormData) && method !== "GET") {
+      xhr.setRequestHeader("Content-Type", "application/json");
+    }
+    if (options.timeout) {
+      xhr.timeout = options.timeout;
+    }
+    xhr.onload = () => {
+      const isSuccess = xhr.status >= 200 && xhr.status < 300;
+      let response = xhr.responseText;
+      try {
+        response = JSON.parse(response);
+      } catch (e2) {
+      }
+      if (isSuccess) {
+        resolve({ response, status: xhr.status, xhr });
+      } else {
+        reject({ error: xhr.statusText, status: xhr.status, xhr });
+      }
+    };
+    xhr.onerror = () => {
+      reject({ error: xhr.statusText, status: xhr.status, xhr });
+    };
+    let payload = null;
+    if (!isGet && options.data) {
+      if (options.data instanceof FormData) {
+        payload = options.data;
+      } else {
+        payload = JSON.stringify(options.data);
+      }
+    }
+    xhr.send(payload);
+  });
+};
+if (typeof window !== "undefined") {
+  window._ = null;
+  window.html = String.raw;
+  window.\u00B5 = \u00B5;
+}
+var mode_default = \u00B5;
+export {
+  mode_default as default,
+  \u00B5
+};
