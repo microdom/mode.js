@@ -203,8 +203,8 @@ export interface ModeCommands {
   wrap?: HTMLElement;
 
   // -------------------------------------------------------------------------
-  // moveDOM extension commands (available once `µ._ext` is installed — see
-  // the `movedom` entry point). All operate on the current selection; the
+  // Mode Move extension commands (available once `µ._ext` is installed — see
+  // the `move` entry point). All operate on the current selection; the
   // element is supplied by µ's factory, so params never carry an `el`.
   // -------------------------------------------------------------------------
 
@@ -271,7 +271,7 @@ export interface ModeAjaxError {
 }
 
 // ---------------------------------------------------------------------------
-// moveDOM extension types  (installed via µ._ext — see the `movedom` export)
+// Mode Move extension types  (installed via µ._ext — see the `move` export)
 // ---------------------------------------------------------------------------
 
 /** Duration: milliseconds, or the named presets `'fast'` (200) / `'slow'` (600). */
@@ -318,16 +318,16 @@ export interface MoveControlParams {
 }
 
 /** Return value of the `offset` and `pos` getters. */
-export interface MoveDOMOffset {
+export interface ModeMoveOffset {
   top: number;
   left: number;
 }
 
 /**
- * The animation method table returned by the moveDOM installer for a given
+ * The animation method table returned by the Mode Move installer for a given
  * element. Merged into µ's command dispatch via `µ._ext`.
  */
-export interface MoveDOMMethods {
+export interface ModeMoveMethods {
   slideUp(p?: MoveAnimParams): Promise<void>;
   slideDown(p?: MoveAnimParams): Promise<void>;
   slideToggle(p?: MoveAnimParams): Promise<void>;
@@ -343,12 +343,12 @@ export interface MoveDOMMethods {
   pause(p?: MoveControlParams): void;
   resume(p?: MoveControlParams): void;
   delay(p?: MoveAnimParams): Promise<void>;
-  offset(): MoveDOMOffset;
-  pos(): MoveDOMOffset;
+  offset(): ModeMoveOffset;
+  pos(): ModeMoveOffset;
 }
 
-/** The moveDOM installer factory assigned to `µ._ext`. */
-export type MoveDOMInstaller = (el: HTMLElement) => MoveDOMMethods;
+/** The Mode Move installer factory assigned to `µ._ext`. */
+export type ModeMoveInstaller = (el: HTMLElement) => ModeMoveMethods;
 
 // ---------------------------------------------------------------------------
 // Main function declaration
@@ -477,14 +477,14 @@ declare namespace µ {
   /**
    * Extension hook. An installer factory assigned here is called by µ on every
    * invocation with the resolved element; its returned methods are merged into
-   * the command dispatch table. The moveDOM suite registers itself here.
+   * the command dispatch table. The Mode Move suite registers itself here.
    *
    * @example
-   * import install from '@microdom/mode/movedom'
+   * import install from '@microdom/mode/move'
    * µ._ext = install
    * µ('#box', { slideUp: { t: 300 } })
    */
-  let _ext: MoveDOMInstaller | undefined;
+  let _ext: ModeMoveInstaller | undefined;
 }
 
 // ---------------------------------------------------------------------------

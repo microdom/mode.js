@@ -1,16 +1,10 @@
 /*!
- * moveDOM.js — DOM animation and movement utilities
+ * move.js — Mode Move · DOM animation and movement utilities
  * Hybrid: CSS transitions (slide / fade) + rAF tween (animate / show / hide)
- * Installed as a µ extension — no standalone _µ() call needed.
+ * An optional extension chained through the same µ(...) call, so the core stays tiny.
  *
- *   Script tag / CDN:  load mode.min.js, then movedom.min.js — auto-registers µ._ext.
- *   ES module:         import install from '@microdom/mode/movedom'; µ._ext = install
- *
- * Usage:
- *   µ('#box', { slideUp:  { t: 300 } })
- *   µ('#box', { fadeIn:   { t: 200, fn: () => {} } })
- *   µ('#box', { animate:  { props: { width: 400 }, t: 500, easing: 'easeOut' } })
- *   const off = µ('#box', { offset: null })   // → { top, left }
+ *   Script tag / CDN:  load mode.min.js, then move.min.js — auto-registers µ._ext.
+ *   ES module:         import install from '@microdom/mode/move'; µ._ext = install
  *
  * MIT License
  * Copyright (c) 2025 Silvio Corigliano

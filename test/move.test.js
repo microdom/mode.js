@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import µ from '../src/mode.js'
-import install from '../src/movedom.js'
+import install from '../src/move.js'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -702,8 +702,8 @@ describe('window globals', () => {
     expect(window.µ).toBe(µ)
   })
 
-  it('exposes µ._ext as the moveDOM installer after movedom.js is imported', () => {
-    // movedom.js self-registers install() on window.µ._ext when window.µ exists.
+  it('exposes µ._ext as the Mode Move installer after move.js is imported', () => {
+    // move.js self-registers install() on window.µ._ext when window.µ exists.
     expect(typeof µ._ext).toBe('function')
     expect(µ._ext).toBe(install)
   })
@@ -832,10 +832,10 @@ describe('attr — explicit get / has now return values', () => {
 })
 
 // ---------------------------------------------------------------------------
-// moveDOM extension (µ._ext) — integration
+// Mode Move extension (µ._ext) — integration
 // ---------------------------------------------------------------------------
 
-describe('moveDOM extension', () => {
+describe('Mode Move extension', () => {
   beforeEach(() => { µ._ext = install })
 
   it('merges animation methods into the dispatch table', () => {

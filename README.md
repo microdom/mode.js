@@ -43,38 +43,67 @@ Those things can be **built with Mode JS**, but they do not belong inside it.
 ```bash
 npm install @microdom/mode
 ```
-**Usage**
+
+#### Builds
+
+Each entry point ships in three formats — pick the one that matches how you load it:
+
+| File | Format | Load with |
+|------|--------|-----------|
+| `dist/mode.js` | ESM | `import` (bundlers, `<script type="module">`) |
+| `dist/mode.esm.min.js` | ESM, minified | `import` when you want the smallest module build¹ |
+| `dist/mode.min.js` | IIFE | classic `<script>` — exposes the global `µ` |
+
+¹ The `*.esm.min.js` builds land in the next release. Remember: an IIFE (`*.min.js`) has **no exports**, so it can't be `import`ed — use an ESM build for `import`, and the IIFE for a plain `<script>`.
+
+#### Usage
+
+**Bundler / npm** — resolves to the ESM build:
 ```js
 import µ from "@microdom/mode"
 // or: import { µ } from "@microdom/mode"
 ```
 
-**CDN**
+**Browser — classic `<script>`** (global `µ`, no build step):
 ```html
-<script src="https://cdn.jsdelivr.net/gh/microdom/mode.js@v1.1.0/dist/mode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/microdom/mode.js@v1.2.0/dist/mode.min.js"></script>
 <script>
+  µ("body", { /* ... */ })
+</script>
+```
+
+**Browser — native ES module**:
+```html
+<script type="module">
+  import µ from "https://cdn.jsdelivr.net/gh/microdom/mode.js@v1.2.0/dist/mode.js"
   µ("body", { /* ... */ })
 </script>
 ```
 
 ---
 
-## moveDOM — animation extension
+## Mode Move — animation extension
 
-Animations live in a **separate, optional** extension so the core stays tiny.
-Load it and Mode gains slide / fade / animate / show / hide commands plus the
-`offset` / `pos` getters — all chained through the same `µ(...)` call.
+Animations live in a **separate, optional** extension chained through the same
+`µ(...)` call, so the core stays tiny. Load it and Mode gains slide / fade /
+animate / show / hide commands plus the `offset` / `pos` getters.
 
-**CDN** (load after the core; it self-registers on `µ._ext`):
+**CDN — classic `<script>`** (load after the core; the IIFE build self-registers on `µ._ext`):
 ```html
-<script src="https://cdn.jsdelivr.net/gh/microdom/mode.js@v1.1.0/dist/mode.min.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/microdom/mode.js@v1.1.0/dist/movedom.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/microdom/mode.js@v1.2.0/dist/mode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/microdom/mode.js@v1.2.0/dist/move.min.js"></script>
 ```
 
 **ES module** (attach the installer to `µ._ext` explicitly):
 ```js
-import µ from "@microdom/mode"
-import install from "@microdom/mode/movedom"
+// npm
+import µ       from "@microdom/mode"
+import install from "@microdom/mode/move"
+µ._ext = install
+
+// …or straight from the CDN
+import µ       from "https://cdn.jsdelivr.net/gh/microdom/mode.js@v1.2.0/dist/mode.js"
+import install from "https://cdn.jsdelivr.net/gh/microdom/mode.js@v1.2.0/dist/move.js"
 µ._ext = install
 ```
 
@@ -85,6 +114,16 @@ import install from "@microdom/mode/movedom"
 µ("#box",   { animate:   { props: { width: 400 }, t: 500, easing: "easeOut" } })
 µ("#box",   { stop: {} })            // cancel running animation
 const off = µ("#box", { offset: null }) // → { top, left }
+```
+
+**Migrating from `./movedom`**
+
+The extension was formerly published as `@microdom/mode/movedom`. That subpath
+still works as a **deprecated alias** — it resolves to the exact same files as
+`@microdom/mode/move` — and will be **removed in v2.0**. Update your import:
+```diff
+- import install from "@microdom/mode/movedom"
++ import install from "@microdom/mode/move"
 ```
 
 

@@ -1,15 +1,19 @@
 {
   "name": "@microdom/mode",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "exports": {
     ".": {
       "types": "./dist/mode.d.ts",
       "import": "./dist/mode.js"
     },
+    "./move": {
+      "types": "./dist/move.d.ts",
+      "import": "./dist/move.js"
+    },
     "./movedom": {
-      "types": "./dist/movedom.d.ts",
-      "import": "./dist/movedom.js"
+      "types": "./dist/move.d.ts",
+      "import": "./dist/move.js"
     }
   },
   "types": "./dist/mode.d.ts",
@@ -20,9 +24,9 @@
     "LICENSE"
   ],
   "scripts": {
-    "build:mode": "esbuild src/mode.js --bundle --format=esm --outfile=dist/mode.js --legal-comments=inline && esbuild src/mode.js --bundle --format=iife --minify --outfile=dist/mode.min.js --legal-comments=inline",
-    "build:movedom": "esbuild src/movedom.js --bundle --format=esm --outfile=dist/movedom.js --legal-comments=inline && esbuild src/movedom.js --bundle --format=iife --minify --outfile=dist/movedom.min.js --legal-comments=inline",
-    "build": "npm run build:mode && npm run build:movedom",
+    "build:mode": "esbuild src/mode.js --bundle --format=esm --outfile=dist/mode.js --legal-comments=inline && esbuild src/mode.js --bundle --format=esm --minify --outfile=dist/mode.esm.min.js --legal-comments=inline && esbuild src/mode.js --bundle --format=iife --minify --outfile=dist/mode.min.js --legal-comments=inline",
+    "build:move": "esbuild src/move.js --bundle --format=esm --outfile=dist/move.js --legal-comments=inline && esbuild src/move.js --bundle --format=esm --minify --outfile=dist/move.esm.min.js --legal-comments=inline && esbuild src/move.js --bundle --format=iife --minify --outfile=dist/move.min.js --legal-comments=inline",
+    "build": "npm run build:mode && npm run build:move",
     "prepublishOnly": "npm run build",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -37,7 +41,10 @@
     "vanilla",
     "tiny",
     "jquery-like",
-    "jquery-migration"
+    "jquery-migration",
+    "animation",
+    "transitions",
+    "effects"
   ],
   "license": "MIT",
   "repository": {

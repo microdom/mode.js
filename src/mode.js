@@ -40,7 +40,7 @@ function µ(el, fns) {
         return o
     }
     let _el = el !== _ ? getEl(el) : el
-    // Merge extension methods (e.g. the moveDOM installer registered on µ._ext)
+    // Merge extension methods (e.g. the Mode Move installer registered on µ._ext)
     // into the dispatch table. Extensions receive _el via factory closure.
     const ext = typeof µ._ext === 'function' ? µ._ext(_el) : {}
     const __ = {
