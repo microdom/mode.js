@@ -10,6 +10,8 @@ It provides a way to reason about **movement**, **intent**, and **structure**.
 Mode JS is designed for developers who want to *build* interactions,
 not configure them.
 
+### [Mode JS Docs](https://microdom.dev/mode-js/docs)
+
 ---
 
 ## What Mode JS is
