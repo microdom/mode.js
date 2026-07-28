@@ -84,6 +84,32 @@ import µ from "@microdom/mode"
 
 ---
 
+### Reading values
+
+On a dispatch key, the values `null` and `'get'` both trigger **read** mode:
+
+```js
+µ("#box", { html: null })         // read innerHTML
+µ("#box", { html: "get" })        // same
+µ("#box", { offset: "get" })      // → { top, left }
+µ("#input", { attr: { id: null } }) // read one attribute
+```
+
+The sentinel applies **only at the dispatch-key level**, never inside nested
+option objects — so `µ(form, { attr: { method: "get" } })` still *sets*
+`method="get"`. To write the literal string `"get"` as content, use the DOM
+property directly (`el.textContent = "get"`).
+
+> **Editor tip — `html\`…\``**
+> `const html = String.raw` is a one-line userland convention: with an extension
+> like *es6-string-html* it colorizes µ templates inside `.js` files. µ itself
+> takes plain strings and has no relationship with the tag — it is **not** part
+> of the library. One observable difference from a plain template literal:
+> `String.raw` doesn't process escapes (`\n` stays a literal backslash-n), so
+> write real newlines in your templates.
+
+---
+
 ## Mode Move — animation extension
 
 Animations live in a **separate, optional** extension chained through the same

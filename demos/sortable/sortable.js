@@ -1,4 +1,8 @@
-
+// mode.js v-next removed the window.html / window._ globals; declare the
+// userland conventions locally: `html` = raw-string tag (editor highlighting
+// only — µ takes plain strings), `_` = a null sentinel.
+const html = String.raw
+const _ = null
 
 const SCROLL_SPEED =  12
 const DEAD_ZONE = 8

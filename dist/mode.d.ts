@@ -114,6 +114,16 @@ export interface ModeAttrCommand {
  *
  * Every key is optional; they are processed in the order they appear in the
  * object (JavaScript property iteration order).
+ *
+ * A dispatch-key value of `null` or the string `'get'` triggers read mode
+ * (e.g. `{ html: 'get' }`, `{ offset: null }`). The sentinel applies only at
+ * this top level — nested option objects are untouched, so `attr: { method:
+ * 'get' }` still SETS `method="get"`. To write the literal string `'get'` as
+ * content, use the DOM property directly (`el.textContent = 'get'`).
+ *
+ * Animation commands (Mode Move) return Promises; when an object contains
+ * several, µ dispatches all of them (serialized per element via the queue) and
+ * returns a single Promise that resolves when the whole choreography ends.
  */
 export interface ModeCommands {
   /** Set `innerHTML` of the selection */
@@ -238,10 +248,10 @@ export interface ModeCommands {
   resume?: MoveControlParams;
   /** Queue a no-op delay before the next animation. */
   delay?: MoveAnimParams;
-  /** Getter — `{ top, left }` relative to the document. Pass `null`. */
-  offset?: null;
-  /** Getter — `{ top, left }` relative to the offset parent. Pass `null`. */
-  pos?: null;
+  /** Getter — `{ top, left }` relative to the document. Pass `null` or `'get'`. */
+  offset?: null | 'get';
+  /** Getter — `{ top, left }` relative to the offset parent. Pass `null` or `'get'`. */
+  pos?: null | 'get';
 }
 
 // ---------------------------------------------------------------------------
@@ -488,16 +498,12 @@ declare namespace µ {
 }
 
 // ---------------------------------------------------------------------------
-// Global augmentation (window.µ, window.html, window._)
+// Global augmentation (window.µ)
 // ---------------------------------------------------------------------------
 
 declare global {
   interface Window {
     µ: typeof µ;
-    /** `String.raw` — tagged template literal for raw HTML strings */
-    html: typeof String.raw;
-    /** Sentinel null — used internally as a no-op return value */
-    _: null;
   }
 }
 

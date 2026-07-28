@@ -708,13 +708,6 @@ describe('window globals', () => {
     expect(µ._ext).toBe(install)
   })
 
-  it('exposes String.raw as window.html', () => {
-    expect(window.html).toBe(String.raw)
-  })
-
-  it('sets window._ to null', () => {
-    expect(window._).toBeNull()
-  })
 })
 
 // ---------------------------------------------------------------------------
@@ -866,5 +859,75 @@ describe('Mode Move extension', () => {
       µ('#para', { slideUp: { t: 0, fn: () => { fn(); resolve() } } })
     })
     expect(fn).toHaveBeenCalledOnce()
+  })
+
+  it("offset 'get' sentinel matches the null form", () => {
+    const a = µ('#para', { offset: null })
+    const b = µ('#para', { offset: 'get' })
+    expect(b).toEqual(a)
+    expect(b).toMatchObject({ top: expect.any(Number), left: expect.any(Number) })
+  })
+
+  it('dispatches every animation key and returns one awaitable promise', async () => {
+    const para = document.getElementById('para')
+    const result = µ('#para', { fadeOut: { t: 0 }, fadeIn: { t: 0 }, _fadeOut: { t: 0 } })
+    // Not cut after the first animation — µ returns a single thenable.
+    expect(typeof result?.then).toBe('function')
+    await result
+    // Runs in author order; final state is the last animation (fadeOut → hidden).
+    expect(para.style.display).toBe('none')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// v-next: 'get' / null read sentinel (dispatch level only)
+// ---------------------------------------------------------------------------
+
+describe("read sentinel ('get' / null)", () => {
+  it("html: 'get' reads innerHTML like html: null", () => {
+    expect(µ('#para', { html: 'get' })).toBe('Hello')
+    expect(µ('#para', { html: null })).toBe('Hello')
+  })
+
+  it("text: 'get' reads textContent", () => {
+    expect(µ('#para', { text: 'get' })).toBe('Hello')
+  })
+
+  it("attr: { name: 'get' } is NOT a sentinel — it SETS the attribute", () => {
+    const form = document.createElement('form')
+    document.body.appendChild(form)
+    µ(form, { attr: { method: 'get' } })
+    expect(form.getAttribute('method')).toBe('get')
+    document.body.removeChild(form)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// v-next: template-based parser (whitespace-preserving, wrapper-free)
+// ---------------------------------------------------------------------------
+
+describe('template parser', () => {
+  it('parses a bare <tr> without dropping it (template context)', () => {
+    const el = µ('<tr><td>a</td></tr>')
+    expect(el).toBeInstanceOf(HTMLTableRowElement)
+    expect(el.querySelector('td').textContent).toBe('a')
+  })
+
+  it('returns a DocumentFragment for multi-root HTML', () => {
+    const el = µ('<span>a</span><span>b</span>')
+    expect(el).toBeInstanceOf(DocumentFragment)
+    expect(el.childElementCount).toBe(2)
+  })
+
+  it('preserves internal newlines/whitespace in HTML', () => {
+    const el = µ('<pre>a\n  b</pre>')
+    expect(el).toBeInstanceOf(HTMLPreElement)
+    expect(el.textContent).toBe('a\n  b')
+  })
+
+  it('trims only the outer whitespace of an HTML string', () => {
+    const el = µ('\n  <b>x</b>\n')
+    expect(el).toBeInstanceOf(HTMLElement)
+    expect(el.tagName).toBe('B')
   })
 })

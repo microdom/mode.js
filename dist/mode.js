@@ -22,7 +22,6 @@ function isHtml(e2) {
   return e2[0] === "<" && e2[e2.length - 1] === ">";
 }
 function \u00B5(el, fns) {
-  const _ = null;
   const roneTag = /^<([a-z][^\/\0>:\x20\t\r\n\f]*)[\x20\t\r\n\f]*\/?>(?:<\/\1>|)$/i;
   const rhtml = /<|&#?\w+;/;
   const rtagName = /<([a-z][^\/\0>\x20\t\r\n\f]*)/i;
@@ -35,20 +34,7 @@ function \u00B5(el, fns) {
     _el = getEl(`/[_modekey]/`);
     _el.forEach((e2) => e2.removeAttribute(`_modekey`));
   }
-  const nodeDom = (t, att, tx, ch) => {
-    let o = document.createElement(t);
-    function val(v) {
-      return typeof v !== "object" ? v : Object.keys(v).map((e2) => `${e2}:${v[e2]}`).join(";");
-    }
-    for (const key in att) o.setAttribute(key, val(att[key]));
-    if (tx) {
-      let newtext = document.createTextNode(tx);
-      o.appendChild(newtext);
-    }
-    for (const key in ch) o.appendChild(ch[key]);
-    return o;
-  };
-  let _el = el !== _ ? getEl(el) : el;
+  let _el = el !== null ? getEl(el) : el;
   const ext = typeof \u00B5._ext === "function" ? \u00B5._ext(_el) : {};
   const __ = {
     html,
@@ -77,16 +63,21 @@ function \u00B5(el, fns) {
     ...ext
   };
   if (!!fns) {
+    const pending = [];
     for (let [fn, p] of Object.entries(fns)) {
       fn = fn.replace(/_/g, "");
       if (_el && typeof __[fn] === "function") {
+        if (p === "get") p = null;
         const result = __[fn](p);
-        if (result !== void 0) return result;
+        if (result !== void 0) {
+          if (typeof result?.then === "function") pending.push(result);
+          else return result;
+        }
       }
     }
+    if (pending.length) return pending.length === 1 ? pending[0] : Promise.all(pending);
   }
   function getEl(e2) {
-    e2 = isStr(e2) ? tr(e2) : e2;
     const sel = (s, c) => s.at(0) == "/" && s.at(-1) == "/" ? c.querySelectorAll(s.replace(/^\/|\/$/g, "")) : c.querySelector(s);
     if (isEl(e2) || isList(e2)) {
       return e2;
@@ -105,10 +96,10 @@ function \u00B5(el, fns) {
         return e2;
       }
       return console.error("Array error");
-    } else if (isHtml(e2)) {
-      return parseHTML(e2);
     } else if (isStr(e2)) {
-      return sel(e2, document);
+      const s = e2.trim();
+      if (isHtml(s)) return parseHTML(s);
+      return sel(tr(e2), document);
     }
   }
   function html(p) {
@@ -124,12 +115,13 @@ function \u00B5(el, fns) {
     isList(_el) || isArr(_el) ? _el.forEach((el2) => el2.textContent = p) : _el.textContent = p;
   }
   function parseHTML(p) {
-    let o = nodeDom("div", {}, "", "");
-    o.insertAdjacentHTML("beforeend", p.replace(/\s+/g, " "));
-    return o.firstChild;
+    const t = document.createElement("template");
+    t.innerHTML = p.trim();
+    const c = t.content;
+    return c.childElementCount === 1 ? c.firstElementChild : c;
   }
   function insert(p) {
-    if (isHtml(p)) _el.insertAdjacentHTML("beforeend", p.replace(/\s+/g, " "));
+    if (isHtml(p)) _el.append(parseHTML(p));
     else if (isEl(p)) _el.appendChild(p);
   }
   function on(p) {
@@ -245,7 +237,7 @@ function \u00B5(el, fns) {
     const parents2 = [];
     el = _el;
     while ((el = el.parentNode) && el !== document) {
-      !p || el.matches(p) ? parents2.push(el) : _;
+      if (!p || el.matches(p)) parents2.push(el);
     }
     _el = parents2;
   }
@@ -253,7 +245,7 @@ function \u00B5(el, fns) {
     if (!isEl(_el)) return false;
     let el2 = [];
     for (const e2 of _el.childNodes) {
-      isEl(e2) && (!p || e2.matches(p)) ? el2.push(e2) : _;
+      if (isEl(e2) && (!p || e2.matches(p))) el2.push(e2);
     }
     el_(el2);
   }
@@ -269,7 +261,10 @@ function \u00B5(el, fns) {
   function last(p) {
     if (!isList(_el) && !isArr(_el)) return null;
     let child;
-    isStr(p) ? _el.forEach((e2) => e2.matches(p) ? child = e2 : _) : _el.forEach((e2) => child = e2);
+    if (isStr(p)) _el.forEach((e2) => {
+      if (e2.matches(p)) child = e2;
+    });
+    else _el.forEach((e2) => child = e2);
     _el = child;
   }
   function first(p) {
@@ -302,7 +297,7 @@ function \u00B5(el, fns) {
     };
     isList(_el) || isArr(_el) ? _el.forEach((e2) => add(e2, p.cloneNode())) : add(_el, p.cloneNode());
   }
-  return isArr(_el) && _el.length === 0 ? _ : _el;
+  return isArr(_el) && _el.length === 0 ? null : _el;
 }
 \u00B5.e = (e2, d = null, b = true) => b ? new CustomEvent(e2, { detail: d, bubbles: b }) : new Event(e2);
 \u00B5.l = (n, e2, fn) => n.addEventListener(e2, fn);
@@ -359,8 +354,6 @@ function \u00B5(el, fns) {
   });
 };
 if (typeof window !== "undefined") {
-  window._ = null;
-  window.html = String.raw;
   window.\u00B5 = \u00B5;
 }
 var mode_default = \u00B5;

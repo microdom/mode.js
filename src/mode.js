@@ -13,7 +13,6 @@ function isStr(e) { return typeof e === 'string' || e instanceof String }
 function isColl(e) { return HTMLCollection.prototype.isPrototypeOf(e) }
 function isHtml(e) { return e[0] === "<" && e[e.length - 1] === ">" }
 function µ(el, fns) {
-    const _ = null
     const roneTag = (/^<([a-z][^\/\0>:\x20\t\r\n\f]*)[\x20\t\r\n\f]*\/?>(?:<\/\1>|)$/i)
     const rhtml = /<|&#?\w+;/
     const rtagName = (/<([a-z][^\/\0>\x20\t\r\n\f]*)/i)
@@ -26,21 +25,8 @@ function µ(el, fns) {
         _el = getEl(`/[_modekey]/`)
         _el.forEach(e => e.removeAttribute(`_modekey`))
     }
-    const nodeDom = (t, att, tx, ch) => {
-        let o = document.createElement(t)
-        function val(v) {
-            return typeof v !== 'object' ? v : Object.keys(v).map((e) => `${e}:${v[e]}`).join(';')
-        }
-        for (const key in att) o.setAttribute(key, val(att[key]))
-        if (tx) {
-            let newtext = document.createTextNode(tx)
-            o.appendChild(newtext)
-        }
-        for (const key in ch) o.appendChild(ch[key])
-        return o
-    }
-    let _el = el !== _ ? getEl(el) : el
-    // Merge extension methods (e.g. the Mode Move installer registered on µ._ext)
+    let _el = el !== null ? getEl(el) : el
+    // Merge extension methods (e.g. the moveDOM installer registered on µ._ext)
     // into the dispatch table. Extensions receive _el via factory closure.
     const ext = typeof µ._ext === 'function' ? µ._ext(_el) : {}
     const __ = {
@@ -52,16 +38,21 @@ function µ(el, fns) {
         ...ext
     }
     if (!!fns) {
+        const pending = []
         for (let [fn, p] of Object.entries(fns)) {
             fn = fn.replace(/_/g, '')
             if (_el && typeof __[fn] === 'function') {
+                if (p === 'get') p = null
                 const result = __[fn](p)
-                if (result !== undefined) return result
+                if (result !== undefined) {
+                    if (typeof result?.then === 'function') pending.push(result)
+                    else return result
+                }
             }
         }
+        if (pending.length) return pending.length === 1 ? pending[0] : Promise.all(pending)
     }
     function getEl(e) {
-        e = isStr(e) ? tr(e) : e
         const sel = (s, c) => s.at(0) == '/' && s.at(-1) == '/' ? c.querySelectorAll(s.replace(/^\/|\/$/g, '')) : c.querySelector(s)
         if (isEl(e) || isList(e)) {
             return e
@@ -80,10 +71,12 @@ function µ(el, fns) {
                 return e
             }
             return console.error('Array error')
-        } else if (isHtml(e)) {
-            return parseHTML(e)
         } else if (isStr(e)) {
-            return sel(e, document)
+            const s = e.trim()
+            // HTML strings reach the parser raw (only trimmed) so <pre>/<textarea>
+            // whitespace is preserved; selector strings still get normalized by tr().
+            if (isHtml(s)) return parseHTML(s)
+            return sel(tr(e), document)
         }
     }
 // Helpers
@@ -100,13 +93,14 @@ function µ(el, fns) {
         isList(_el) || isArr(_el) ? _el.forEach(el => el.textContent = p) : _el.textContent = p
     }
     function parseHTML(p) {
-        let o = nodeDom('div', {}, '', '')
-        o.insertAdjacentHTML("beforeend", p.replace(/\s+/g, ' '))
-        return o.firstChild
+    const t = document.createElement('template')
+    t.innerHTML = p.trim()
+    const c = t.content
+    return c.childElementCount === 1 ? c.firstElementChild : c
     }
     function insert(p) {
-        if ( isHtml(p)) _el.insertAdjacentHTML("beforeend", p.replace(/\s+/g, ' '))
-        else if( isEl(p))   _el.appendChild(p)
+        if (isHtml(p)) _el.append(parseHTML(p))
+        else if (isEl(p)) _el.appendChild(p)
     }
     function on(p) {
         const add = (e, fn, el = null) => {
@@ -212,7 +206,7 @@ function µ(el, fns) {
         const parents = []
         el = _el
         while ((el = el.parentNode) && el !== document) {
-            (!p || el.matches(p)) ? parents.push(el) : _
+            if (!p || el.matches(p)) parents.push(el)
         }
         _el = parents
     }
@@ -221,7 +215,7 @@ function µ(el, fns) {
         if (!isEl(_el)) return false
         let el = []
         for (const e of _el.childNodes) {
-            isEl(e) && (!p || e.matches(p)) ? el.push(e) : _
+            if (isEl(e) && (!p || e.matches(p))) el.push(e)
         }
         el_(el)
     }
@@ -238,9 +232,8 @@ function µ(el, fns) {
     function last(p) {
         if (!isList(_el) && !isArr(_el)) return null
         let child
-        isStr(p) ?
-            _el.forEach(e => e.matches(p) ? child = e : _)
-            : _el.forEach(e => child = e)
+        if (isStr(p)) _el.forEach(e => { if (e.matches(p)) child = e })
+        else _el.forEach(e => child = e)
         _el = child
     }
 
@@ -276,7 +269,7 @@ function µ(el, fns) {
         }
         (isList(_el) || isArr(_el)) ? _el.forEach(e => add(e, p.cloneNode())) : add(_el, p.cloneNode())
     }
-    return isArr(_el) && _el.length === 0 ? _ : _el
+    return isArr(_el) && _el.length === 0 ? null : _el
 }
 //////// HELPERS
 µ.e = ( e , d=null , b = !0 )=> b? new CustomEvent( e, { detail: d, bubbles: b }):new Event(e)
@@ -341,8 +334,6 @@ function µ(el, fns) {
   });
 }
 if (typeof window !== 'undefined') {
-window._ = null
-window.html = String.raw
 window.µ = µ
 }
 
