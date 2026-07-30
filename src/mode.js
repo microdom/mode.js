@@ -12,12 +12,14 @@ function isList(e) { return NodeList.prototype.isPrototypeOf(e) }
 function isStr(e) { return typeof e === 'string' || e instanceof String }
 function isColl(e) { return HTMLCollection.prototype.isPrototypeOf(e) }
 function isHtml(e) { return e[0] === "<" && e[e.length - 1] === ">" }
+// Atom protocol: any object exposing .get() and .sub() is a reactive source.
+function isAtom(e) { return !!e && typeof e.get === 'function' && typeof e.sub === 'function' }
+// Binding registry: element -> { helperKey: unsubscribe }. A WeakMap keeps it
+// GC-safe (no expando properties; entries die with their elements) and the
+// registry is shared across every element of a bound set, so re-binding a key
+// through ANY element of a previous set releases the old subscription.
+const _µregs = new WeakMap()
 function µ(el, fns) {
-    const roneTag = (/^<([a-z][^\/\0>:\x20\t\r\n\f]*)[\x20\t\r\n\f]*\/?>(?:<\/\1>|)$/i)
-    const rhtml = /<|&#?\w+;/
-    const rtagName = (/<([a-z][^\/\0>\x20\t\r\n\f]*)/i)
-    const whitespace = "[\\x20\\t\\r\\n\\f]"
-    const rtrim = new RegExp("^" + whitespace + "+|((?:^|[^\\\\])(?:\\\\.)*)" + whitespace + "+$", "g")
     const tr = (s) => s.replace(/^\s\s*/, '').replace(/\s\s*$/, '').replace(/(\r\n|\n|\r)/gm, "").replace(/>\s+</g, '><')
     const arr =  ( b , n=null) => n? n=='array'? Array.from(b) : Object[n](b) : Object.entries(b)
     function el_(s) {
@@ -26,11 +28,11 @@ function µ(el, fns) {
         _el.forEach(e => e.removeAttribute(`_modekey`))
     }
     let _el = el !== null ? getEl(el) : el
-    // Merge extension methods (e.g. the moveDOM installer registered on µ._ext)
+    // Merge extension methods (e.g. the Mode Move installer registered on µ._ext)
     // into the dispatch table. Extensions receive _el via factory closure.
     const ext = typeof µ._ext === 'function' ? µ._ext(_el) : {}
     const __ = {
-        html, text,
+        html, text, value,
         insert, on, each, proceed, find,
         css, classes, clss, attr,
         prev, next, parents, childs, after, children,
@@ -42,6 +44,7 @@ function µ(el, fns) {
         for (let [fn, p] of Object.entries(fns)) {
             fn = fn.replace(/_/g, '')
             if (_el && typeof __[fn] === 'function') {
+                if (isAtom(p)) { bindAtom(fn, p); continue } // reactive source → granular binding
                 if (p === 'get') p = null
                 const result = __[fn](p)
                 if (result !== undefined) {
@@ -51,6 +54,44 @@ function µ(el, fns) {
             }
         }
         if (pending.length) return pending.length === 1 ? pending[0] : Promise.all(pending)
+    }
+    // Reactive binding: subscribes the helper to the atom and registers the
+    // cleanup on EVERY element of the set (WeakMap registry). Re-binding the
+    // same key on any of those elements releases the previous subscription
+    // first (no leaks, no double writers).
+    function bindAtom(fn, a) {
+        const els = (isList(_el) || isArr(_el) ? [..._el] : [_el]).filter(e => e && typeof e === 'object')
+        if (!els.length) return
+        const released = new Set()
+        for (const el of els) {
+            const prev = _µregs.get(el)?.[fn]
+            if (prev && !released.has(prev)) { released.add(prev); prev() }
+        }
+        const off = fn === 'value' ? bindValue(a) : a.sub(v => {
+            if (fn === 'text' || fn === 'html') return __[fn](String(v ?? ''))
+            if (v == null) return // dict helpers (css/attr/clss…): null is not a valid command
+            __[fn](v)
+        })
+        for (const el of els) {
+            const reg = _µregs.get(el) || {}
+            reg[fn] = off
+            _µregs.set(el, reg)
+        }
+    }
+    // value 2-way: atom → control and control → atom (input/change).
+    function bindValue(a) {
+        const els = isList(_el) || isArr(_el) ? [..._el] : [_el]
+        const isCheck = el => el.type === 'checkbox' || el.type === 'radio'
+        const off = a.sub(v => els.forEach(el => {
+            if (isCheck(el)) { const b = !!v; if (el.checked !== b) el.checked = b }
+            else { const s = v == null ? '' : String(v); if (el.value !== s) el.value = s }
+        }))
+        const onIn = e => a.set(isCheck(e.target) ? e.target.checked : e.target.value)
+        els.forEach(el => { el.addEventListener('input', onIn); el.addEventListener('change', onIn) })
+        return () => {
+            off()
+            els.forEach(el => { el.removeEventListener('input', onIn); el.removeEventListener('change', onIn) })
+        }
     }
     function getEl(e) {
         const sel = (s, c) => s.at(0) == '/' && s.at(-1) == '/' ? c.querySelectorAll(s.replace(/^\/|\/$/g, '')) : c.querySelector(s)
@@ -80,23 +121,45 @@ function µ(el, fns) {
         }
     }
 // Helpers
+    // Numeric coercion: finite numbers and bigints pass as strings; NaN and
+    // ±Infinity are ignored; everything else passes through unchanged.
+    function numStr(p) {
+        if (typeof p === 'number') return Number.isFinite(p) ? String(p) : undefined
+        if (typeof p === 'bigint') return String(p)
+        return p
+    }
     function html(p) {
         const first = isList(_el) || isArr(_el) ? _el[0] : _el
         if (p === null) return first?.innerHTML ?? null
+        p = numStr(p)
         if (!isStr(p)) return
         isList(_el) || isArr(_el) ? _el.forEach(el => el.innerHTML = p) : _el.innerHTML = p
     }
     function text(p) {
         const first = isList(_el) || isArr(_el) ? _el[0] : _el
         if (p === null) return first?.textContent ?? null
+        p = numStr(p)
         if (!isStr(p)) return
         isList(_el) || isArr(_el) ? _el.forEach(el => el.textContent = p) : _el.textContent = p
     }
+    // value: .value setter/getter (checkbox/radio → .checked with a boolean).
+    function value(p) {
+        const first = isList(_el) || isArr(_el) ? _el[0] : _el
+        if (p === null) return (first?.type === 'checkbox' || first?.type === 'radio') ? first.checked : first?.value ?? null
+        if (typeof p === 'boolean') {
+            const ap = el => { if (el.type === 'checkbox' || el.type === 'radio') el.checked = p }
+            isList(_el) || isArr(_el) ? _el.forEach(ap) : ap(_el)
+            return
+        }
+        p = numStr(p)
+        if (!isStr(p)) return
+        isList(_el) || isArr(_el) ? _el.forEach(el => el.value = p) : _el.value = p
+    }
     function parseHTML(p) {
-    const t = document.createElement('template')
-    t.innerHTML = p.trim()
-    const c = t.content
-    return c.childElementCount === 1 ? c.firstElementChild : c
+        const t = document.createElement('template')
+        t.innerHTML = p.trim()
+        const c = t.content
+        return c.childElementCount === 1 ? c.firstElementChild : c
     }
     function insert(p) {
         if (isHtml(p)) _el.append(parseHTML(p))
@@ -333,9 +396,13 @@ function µ(el, fns) {
     xhr.send(payload);
   });
 }
+// µ is the only global; html is a named export (String.raw for tagged-template
+// highlighting — µ itself takes plain strings).
+const html = String.raw
 if (typeof window !== 'undefined') {
 window.µ = µ
 }
 
 export default µ
+export { html }
 export { µ }

@@ -18,6 +18,22 @@ export type ModeTarget = HTMLElement | NodeList | HTMLElement[] | null;
 /** Generic DOM event handler */
 export type ModeEventHandler = (event: Event) => void;
 
+/**
+ * The atom protocol: any object exposing `get()` and `sub()` is a reactive
+ * source. Passing one as a helper value binds it — µ keeps that helper in sync
+ * with the atom (see `bindAtom`), instead of writing once.
+ */
+export type Atom<T> = {
+  get(): T;
+  sub(fn: (v: T) => void, runNow?: boolean): () => void;
+};
+
+/** A helper value that may be a plain value or a reactive atom of it. */
+export type Bindable<T> = T | Atom<T>;
+
+/** Content accepted by `text` / `html`: strings, finite numbers, bigints, or an atom of those. */
+export type ModeContent = Bindable<string | number | bigint>;
+
 // ---------------------------------------------------------------------------
 // `on` command
 // ---------------------------------------------------------------------------
@@ -126,11 +142,26 @@ export interface ModeAttrCommand {
  * returns a single Promise that resolves when the whole choreography ends.
  */
 export interface ModeCommands {
-  /** Set `innerHTML` of the selection */
-  html?: string;
+  /**
+   * Set `innerHTML` of the selection. Finite numbers and bigints are coerced to
+   * strings (NaN/±Infinity are ignored). An `Atom` keeps it updated. `null` /
+   * `'get'` read the first element's innerHTML.
+   */
+  html?: ModeContent | null | 'get';
 
-  /** Set `textContent` of the selection */
-  text?: string;
+  /**
+   * Set `textContent` of the selection. Finite numbers and bigints are coerced
+   * to strings (NaN/±Infinity are ignored). An `Atom` keeps it updated. `null` /
+   * `'get'` read the first element's textContent.
+   */
+  text?: ModeContent | null | 'get';
+
+  /**
+   * Get/set a form control's `.value` (checkbox/radio → `.checked` with a
+   * boolean). An `Atom` makes it two-way: atom → control and input/change →
+   * atom. `null` / `'get'` read the current value.
+   */
+  value?: Bindable<string | number | bigint> | boolean | null | 'get';
 
   /**
    * Insert content into the selection.
@@ -158,17 +189,17 @@ export interface ModeCommands {
    */
   find?: string;
 
-  /** Apply one or more CSS style properties (camelCase keys) */
-  css?: ModeCSSCommand;
+  /** Apply one or more CSS style properties (camelCase keys). An `Atom` keeps them updated. */
+  css?: ModeCSSCommand | Atom<ModeCSSCommand>;
 
-  /** Manipulate CSS classes via `classList` methods */
-  classes?: ModeClassesCommand;
+  /** Manipulate CSS classes via `classList` methods. An `Atom` keeps them updated. */
+  classes?: ModeClassesCommand | Atom<ModeClassesCommand>;
 
   /** Alias for `classes` */
-  clss?: ModeClassesCommand;
+  clss?: ModeClassesCommand | Atom<ModeClassesCommand>;
 
-  /** Manipulate element attributes */
-  attr?: ModeAttrCommand;
+  /** Manipulate element attributes. An `Atom` keeps them updated. */
+  attr?: ModeAttrCommand | Atom<ModeAttrCommand>;
 
   /** Move selection to the previous sibling, optionally filtered by a selector */
   prev?: string;
@@ -510,6 +541,13 @@ declare global {
 // ---------------------------------------------------------------------------
 // Exports
 // ---------------------------------------------------------------------------
+
+/**
+ * `String.raw` — a tagged-template alias for authoring raw HTML strings with
+ * editor highlighting. µ itself takes plain strings; this is only a naming
+ * convenience (escape sequences are NOT processed, so write real newlines).
+ */
+export declare const html: typeof String.raw;
 
 export default µ;
 export { µ };

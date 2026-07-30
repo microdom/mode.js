@@ -21,12 +21,11 @@ function isStr(e2) {
 function isHtml(e2) {
   return e2[0] === "<" && e2[e2.length - 1] === ">";
 }
+function isAtom(e2) {
+  return !!e2 && typeof e2.get === "function" && typeof e2.sub === "function";
+}
+var _\u00B5regs = /* @__PURE__ */ new WeakMap();
 function \u00B5(el, fns) {
-  const roneTag = /^<([a-z][^\/\0>:\x20\t\r\n\f]*)[\x20\t\r\n\f]*\/?>(?:<\/\1>|)$/i;
-  const rhtml = /<|&#?\w+;/;
-  const rtagName = /<([a-z][^\/\0>\x20\t\r\n\f]*)/i;
-  const whitespace = "[\\x20\\t\\r\\n\\f]";
-  const rtrim = new RegExp("^" + whitespace + "+|((?:^|[^\\\\])(?:\\\\.)*)" + whitespace + "+$", "g");
   const tr = (s) => s.replace(/^\s\s*/, "").replace(/\s\s*$/, "").replace(/(\r\n|\n|\r)/gm, "").replace(/>\s+</g, "><");
   const arr = (b, n = null) => n ? n == "array" ? Array.from(b) : Object[n](b) : Object.entries(b);
   function el_(s) {
@@ -37,8 +36,9 @@ function \u00B5(el, fns) {
   let _el = el !== null ? getEl(el) : el;
   const ext = typeof \u00B5._ext === "function" ? \u00B5._ext(_el) : {};
   const __ = {
-    html,
+    html: html2,
     text,
+    value,
     insert,
     on,
     each,
@@ -67,6 +67,10 @@ function \u00B5(el, fns) {
     for (let [fn, p] of Object.entries(fns)) {
       fn = fn.replace(/_/g, "");
       if (_el && typeof __[fn] === "function") {
+        if (isAtom(p)) {
+          bindAtom(fn, p);
+          continue;
+        }
         if (p === "get") p = null;
         const result = __[fn](p);
         if (result !== void 0) {
@@ -76,6 +80,53 @@ function \u00B5(el, fns) {
       }
     }
     if (pending.length) return pending.length === 1 ? pending[0] : Promise.all(pending);
+  }
+  function bindAtom(fn, a) {
+    const els = (isList(_el) || isArr(_el) ? [..._el] : [_el]).filter((e2) => e2 && typeof e2 === "object");
+    if (!els.length) return;
+    const released = /* @__PURE__ */ new Set();
+    for (const el2 of els) {
+      const prev2 = _\u00B5regs.get(el2)?.[fn];
+      if (prev2 && !released.has(prev2)) {
+        released.add(prev2);
+        prev2();
+      }
+    }
+    const off = fn === "value" ? bindValue(a) : a.sub((v) => {
+      if (fn === "text" || fn === "html") return __[fn](String(v ?? ""));
+      if (v == null) return;
+      __[fn](v);
+    });
+    for (const el2 of els) {
+      const reg = _\u00B5regs.get(el2) || {};
+      reg[fn] = off;
+      _\u00B5regs.set(el2, reg);
+    }
+  }
+  function bindValue(a) {
+    const els = isList(_el) || isArr(_el) ? [..._el] : [_el];
+    const isCheck = (el2) => el2.type === "checkbox" || el2.type === "radio";
+    const off = a.sub((v) => els.forEach((el2) => {
+      if (isCheck(el2)) {
+        const b = !!v;
+        if (el2.checked !== b) el2.checked = b;
+      } else {
+        const s = v == null ? "" : String(v);
+        if (el2.value !== s) el2.value = s;
+      }
+    }));
+    const onIn = (e2) => a.set(isCheck(e2.target) ? e2.target.checked : e2.target.value);
+    els.forEach((el2) => {
+      el2.addEventListener("input", onIn);
+      el2.addEventListener("change", onIn);
+    });
+    return () => {
+      off();
+      els.forEach((el2) => {
+        el2.removeEventListener("input", onIn);
+        el2.removeEventListener("change", onIn);
+      });
+    };
   }
   function getEl(e2) {
     const sel = (s, c) => s.at(0) == "/" && s.at(-1) == "/" ? c.querySelectorAll(s.replace(/^\/|\/$/g, "")) : c.querySelector(s);
@@ -102,17 +153,38 @@ function \u00B5(el, fns) {
       return sel(tr(e2), document);
     }
   }
-  function html(p) {
+  function numStr(p) {
+    if (typeof p === "number") return Number.isFinite(p) ? String(p) : void 0;
+    if (typeof p === "bigint") return String(p);
+    return p;
+  }
+  function html2(p) {
     const first2 = isList(_el) || isArr(_el) ? _el[0] : _el;
     if (p === null) return first2?.innerHTML ?? null;
+    p = numStr(p);
     if (!isStr(p)) return;
     isList(_el) || isArr(_el) ? _el.forEach((el2) => el2.innerHTML = p) : _el.innerHTML = p;
   }
   function text(p) {
     const first2 = isList(_el) || isArr(_el) ? _el[0] : _el;
     if (p === null) return first2?.textContent ?? null;
+    p = numStr(p);
     if (!isStr(p)) return;
     isList(_el) || isArr(_el) ? _el.forEach((el2) => el2.textContent = p) : _el.textContent = p;
+  }
+  function value(p) {
+    const first2 = isList(_el) || isArr(_el) ? _el[0] : _el;
+    if (p === null) return first2?.type === "checkbox" || first2?.type === "radio" ? first2.checked : first2?.value ?? null;
+    if (typeof p === "boolean") {
+      const ap = (el2) => {
+        if (el2.type === "checkbox" || el2.type === "radio") el2.checked = p;
+      };
+      isList(_el) || isArr(_el) ? _el.forEach(ap) : ap(_el);
+      return;
+    }
+    p = numStr(p);
+    if (!isStr(p)) return;
+    isList(_el) || isArr(_el) ? _el.forEach((el2) => el2.value = p) : _el.value = p;
   }
   function parseHTML(p) {
     const t = document.createElement("template");
@@ -353,11 +425,13 @@ function \u00B5(el, fns) {
     xhr.send(payload);
   });
 };
+var html = String.raw;
 if (typeof window !== "undefined") {
   window.\u00B5 = \u00B5;
 }
 var mode_default = \u00B5;
 export {
   mode_default as default,
+  html,
   \u00B5
 };

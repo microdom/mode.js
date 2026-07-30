@@ -4,8 +4,13 @@
  * Hybrid: CSS transitions (slide / fade) + rAF tween (animate / show / hide)
  * An optional extension chained through the same µ(...) call, so the core stays tiny.
  *
- *   Script tag / CDN:  load mode.min.js, then move.min.js — auto-registers µ._ext.
- *   ES module:         import install from '@microdom/mode/move'; µ._ext = install
+ * Auto-install pattern:
+ *   ES module:  import "@microdom/mode/move" — the import IS the installation.
+ *               Registration COMPOSES with previously installed extensions
+ *               (e.g. Mode List) instead of clobbering the µ._ext slot.
+ *   Script/CDN: load mode.min.js first, then move.min.js (the IIFE build
+ *               marks the core as external and falls back to window.µ).
+ *   `install` is exported for manual wiring if ever needed.
  *
  * MIT License
  * Copyright (c) 2025 Silvio Corigliano
@@ -314,9 +319,22 @@ function install(_el) {
     return { top: _el.offsetTop, left: _el.offsetLeft };
   }
 }
-if (typeof window !== "undefined" && window.\u00B5) window.\u00B5._ext = install;
+function register(core) {
+  if (typeof core !== "function") {
+    console.warn("[Mode Move] mode.js core not found \u2014 extension not installed.");
+    return false;
+  }
+  const prev = core._ext;
+  core._ext = (_el) => {
+    const base = typeof prev === "function" ? prev(_el) : {};
+    return Object.assign(base, install(_el));
+  };
+  return true;
+}
+register(typeof window !== "undefined" ? window.\u00B5 : void 0);
 var move_default = install;
 export {
   move_default as default,
-  install
+  install,
+  register
 };

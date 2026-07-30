@@ -702,10 +702,11 @@ describe('window globals', () => {
     expect(window.µ).toBe(µ)
   })
 
-  it('exposes µ._ext as the Mode Move installer after move.js is imported', () => {
-    // move.js self-registers install() on window.µ._ext when window.µ exists.
+  it('registers a composable µ._ext factory after move.js is imported', () => {
+    // move.js auto-installs on import, composing onto window.µ._ext. The factory
+    // returns the animation methods for a given element.
     expect(typeof µ._ext).toBe('function')
-    expect(µ._ext).toBe(install)
+    expect(typeof µ._ext(document.createElement('div')).slideUp).toBe('function')
   })
 
 })

@@ -1,1 +1,1 @@
-export { default, µ } from "./mode.js";
+export { default, µ, html } from "./mode.js";
