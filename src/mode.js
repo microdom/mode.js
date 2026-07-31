@@ -10,7 +10,6 @@ function isArr(e) { return Array.isArray(e) }
 function isEl(e) { return e instanceof HTMLElement /* || e.nodeType  */ }
 function isList(e) { return NodeList.prototype.isPrototypeOf(e) }
 function isStr(e) { return typeof e === 'string' || e instanceof String }
-function isColl(e) { return HTMLCollection.prototype.isPrototypeOf(e) }
 function isHtml(e) { return e[0] === "<" && e[e.length - 1] === ">" }
 // Atom protocol: any object exposing .get() and .sub() is a reactive source.
 function isAtom(e) { return !!e && typeof e.get === 'function' && typeof e.sub === 'function' }

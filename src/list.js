@@ -22,6 +22,10 @@
 const isAtom = x => !!x && typeof x.get === 'function' && typeof x.sub === 'function'
 const isList = e => NodeList.prototype.isPrototypeOf(e)
 
+// Per-host cleanup registry — a WeakMap keyed by the host element (no expando
+// on the node; entries die with the element), mirroring the core's _µregs.
+const _regs = new WeakMap()
+
 function mountList(host, cfg) {
   if (!isAtom(cfg.source)) throw new Error('µ list: source must speak the atom protocol')
   if (typeof cfg.key !== 'function') throw new Error('µ list: key is required')
@@ -84,9 +88,10 @@ function register(core) {
     base.list = (cfg) => {
       const host = isList(_el) || Array.isArray(_el) ? _el[0] : _el
       if (!host) return
-      const offs = host._µoff || (host._µoff = {})
-      offs.list?.()                  // re-bind on the same host: release the previous one
-      offs.list = mountList(host, cfg)
+      const rec = _regs.get(host) || {}
+      rec.list?.()                   // re-bind on the same host: release the previous one
+      rec.list = mountList(host, cfg)
+      _regs.set(host, rec)
     }
     return base
   }

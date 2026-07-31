@@ -21,6 +21,7 @@
  */
 var isAtom = (x) => !!x && typeof x.get === "function" && typeof x.sub === "function";
 var isList = (e) => NodeList.prototype.isPrototypeOf(e);
+var _regs = /* @__PURE__ */ new WeakMap();
 function mountList(host, cfg) {
   if (!isAtom(cfg.source)) throw new Error("\xB5 list: source must speak the atom protocol");
   if (typeof cfg.key !== "function") throw new Error("\xB5 list: key is required");
@@ -72,9 +73,10 @@ function register(core) {
     base.list = (cfg) => {
       const host = isList(_el) || Array.isArray(_el) ? _el[0] : _el;
       if (!host) return;
-      const offs = host._\u00B5off || (host._\u00B5off = {});
-      offs.list?.();
-      offs.list = mountList(host, cfg);
+      const rec = _regs.get(host) || {};
+      rec.list?.();
+      rec.list = mountList(host, cfg);
+      _regs.set(host, rec);
     };
     return base;
   };
