@@ -1,23 +1,7 @@
 // src/list.js
 /*!
- * Mode List — Microdom Mode (mode.js family)
- * MIT License — Copyright (c) 2025 Silvio Corigliano
- *
- * Keyed list rendering with lifecycle: nodes keep their identity — a changed
- * item gets update, a new one gets mount, a removed one gets unmount, and
- * reordered items are MOVED without being recreated.
- *
- * Installable: importing this module registers the helper on µ._ext
- * (composing with previous extensions, e.g. Mode Move). From then on:
- *
- *   µ('#books', { list: {
- *     source: booksAtom,          // atom protocol { get, sub } — array
- *     key:    b => b.id,          // stable identity per item
- *     mount(item)  { ... return { el, update(next){}, unmount(){} } },
- *     update(inst, next, prev) { ... },   // optional
- *     unmount(inst) { ... },              // optional
- *     empty(host, arr) { ... },           // optional
- *   }})
+ * Mode List — mode.js family · MIT
+ * (c) 2025 Silvio Corigliano · https://microdom.dev/mode-js
  */
 var isAtom = (x) => !!x && typeof x.get === "function" && typeof x.sub === "function";
 var isList = (e) => NodeList.prototype.isPrototypeOf(e);

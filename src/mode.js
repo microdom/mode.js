@@ -1,9 +1,6 @@
 /*!
- * Mode.js — Microdom Mode
- * MIT License
- * Copyright (c) 2025 Silvio Corigliano
- * https://github.com/microdom/mode.js
- * https://microdom.dev/mode
+ * Mode.js — mode.js family · MIT
+ * (c) 2025 Silvio Corigliano · https://microdom.dev/mode-js
  */
 
 function isArr(e) { return Array.isArray(e) }
@@ -13,10 +10,7 @@ function isStr(e) { return typeof e === 'string' || e instanceof String }
 function isHtml(e) { return e[0] === "<" && e[e.length - 1] === ">" }
 // Atom protocol: any object exposing .get() and .sub() is a reactive source.
 function isAtom(e) { return !!e && typeof e.get === 'function' && typeof e.sub === 'function' }
-// Binding registry: element -> { helperKey: unsubscribe }. A WeakMap keeps it
-// GC-safe (no expando properties; entries die with their elements) and the
-// registry is shared across every element of a bound set, so re-binding a key
-// through ANY element of a previous set releases the old subscription.
+// element -> { helper: unsubscribe } — re-binding a key releases the old subscription
 const _µregs = new WeakMap()
 function µ(el, fns) {
     const tr = (s) => s.replace(/^\s\s*/, '').replace(/\s\s*$/, '').replace(/(\r\n|\n|\r)/gm, "").replace(/>\s+</g, '><')
@@ -27,8 +21,7 @@ function µ(el, fns) {
         _el.forEach(e => e.removeAttribute(`_modekey`))
     }
     let _el = el !== null ? getEl(el) : el
-    // Merge extension methods (e.g. the Mode Move installer registered on µ._ext)
-    // into the dispatch table. Extensions receive _el via factory closure.
+    // merge extension methods (µ._ext factory) into the dispatch table
     const ext = typeof µ._ext === 'function' ? µ._ext(_el) : {}
     const __ = {
         html, text, value,
@@ -54,10 +47,6 @@ function µ(el, fns) {
         }
         if (pending.length) return pending.length === 1 ? pending[0] : Promise.all(pending)
     }
-    // Reactive binding: subscribes the helper to the atom and registers the
-    // cleanup on EVERY element of the set (WeakMap registry). Re-binding the
-    // same key on any of those elements releases the previous subscription
-    // first (no leaks, no double writers).
     function bindAtom(fn, a) {
         const els = (isList(_el) || isArr(_el) ? [..._el] : [_el]).filter(e => e && typeof e === 'object')
         if (!els.length) return

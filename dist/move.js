@@ -1,20 +1,7 @@
 // src/move.js
 /*!
- * move.js — Mode Move · DOM animation and movement utilities
- * Hybrid: CSS transitions (slide / fade) + rAF tween (animate / show / hide)
- * An optional extension chained through the same µ(...) call, so the core stays tiny.
- *
- * Auto-install pattern:
- *   ES module:  import "@microdom/mode/move" — the import IS the installation.
- *               Registration COMPOSES with previously installed extensions
- *               (e.g. Mode List) instead of clobbering the µ._ext slot.
- *   Script/CDN: load mode.min.js first, then move.min.js (the IIFE build
- *               marks the core as external and falls back to window.µ).
- *   `install` is exported for manual wiring if ever needed.
- *
- * MIT License
- * Copyright (c) 2025 Silvio Corigliano
- * https://github.com/microdom/mode.js
+ * Mode Move — mode.js family · MIT
+ * (c) 2025 Silvio Corigliano · https://microdom.dev/mode-js
  */
 var _dur = { fast: 200, slow: 600 };
 var _t = (t) => typeof t === "string" ? _dur[t] ?? 400 : t ?? 400;

@@ -1,19 +1,6 @@
 /*!
- * move.js — Mode Move · DOM animation and movement utilities
- * Hybrid: CSS transitions (slide / fade) + rAF tween (animate / show / hide)
- * An optional extension chained through the same µ(...) call, so the core stays tiny.
- *
- * Auto-install pattern:
- *   ES module:  import "@microdom/mode/move" — the import IS the installation.
- *               Registration COMPOSES with previously installed extensions
- *               (e.g. Mode List) instead of clobbering the µ._ext slot.
- *   Script/CDN: load mode.min.js first, then move.min.js (the IIFE build
- *               marks the core as external and falls back to window.µ).
- *   `install` is exported for manual wiring if ever needed.
- *
- * MIT License
- * Copyright (c) 2025 Silvio Corigliano
- * https://github.com/microdom/mode.js
+ * Mode Move — mode.js family · MIT
+ * (c) 2025 Silvio Corigliano · https://microdom.dev/mode-js
  */
 
 const _dur = { fast: 200, slow: 600 }
@@ -101,11 +88,7 @@ function _tween(el, props, duration, easingName) {
     })
 }
 
-// ---------------------------------------------------------------------------
-// install(_el) — µ extension factory
-// Called by µ on each invocation; returns animation methods closed over _el.
-// Usage: µ('#box', { slideUp: { t: 300 } })
-// ---------------------------------------------------------------------------
+// µ extension factory — returns the animation methods closed over _el
 function install(_el) {
     return {
         slideUp, slideDown, slideToggle,
@@ -328,11 +311,7 @@ function install(_el) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Auto-install: importing this module registers the extension, composing with
-// whatever µ._ext was there before. Guarded: if the core is missing or not a
-// function (broken bundling, wrong load order), warn instead of throwing.
-// ---------------------------------------------------------------------------
+// composes with any previously registered extension; warns if the core is missing
 function register(core) {
     if (typeof core !== 'function') {
         console.warn('[Mode Move] mode.js core not found — extension not installed.')

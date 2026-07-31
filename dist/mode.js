@@ -1,10 +1,7 @@
 // src/mode.js
 /*!
- * Mode.js — Microdom Mode
- * MIT License
- * Copyright (c) 2025 Silvio Corigliano
- * https://github.com/microdom/mode.js
- * https://microdom.dev/mode
+ * Mode.js — mode.js family · MIT
+ * (c) 2025 Silvio Corigliano · https://microdom.dev/mode-js
  */
 function isArr(e2) {
   return Array.isArray(e2);

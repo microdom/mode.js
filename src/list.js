@@ -1,29 +1,12 @@
 /*!
- * Mode List — Microdom Mode (mode.js family)
- * MIT License — Copyright (c) 2025 Silvio Corigliano
- *
- * Keyed list rendering with lifecycle: nodes keep their identity — a changed
- * item gets update, a new one gets mount, a removed one gets unmount, and
- * reordered items are MOVED without being recreated.
- *
- * Installable: importing this module registers the helper on µ._ext
- * (composing with previous extensions, e.g. Mode Move). From then on:
- *
- *   µ('#books', { list: {
- *     source: booksAtom,          // atom protocol { get, sub } — array
- *     key:    b => b.id,          // stable identity per item
- *     mount(item)  { ... return { el, update(next){}, unmount(){} } },
- *     update(inst, next, prev) { ... },   // optional
- *     unmount(inst) { ... },              // optional
- *     empty(host, arr) { ... },           // optional
- *   }})
+ * Mode List — mode.js family · MIT
+ * (c) 2025 Silvio Corigliano · https://microdom.dev/mode-js
  */
 
 const isAtom = x => !!x && typeof x.get === 'function' && typeof x.sub === 'function'
 const isList = e => NodeList.prototype.isPrototypeOf(e)
 
-// Per-host cleanup registry — a WeakMap keyed by the host element (no expando
-// on the node; entries die with the element), mirroring the core's _µregs.
+// Per-host cleanup registry (WeakMap: no expandos, entries die with the element)
 const _regs = new WeakMap()
 
 function mountList(host, cfg) {
@@ -75,8 +58,7 @@ function mountList(host, cfg) {
   }
 }
 
-// Auto-install: composes with the previous µ._ext (Move or others).
-// Guarded: if the core is missing or not a function, warn instead of throwing.
+// composes with any previously registered extension; warns if the core is missing
 function register(core) {
   if (typeof core !== 'function') {
     console.warn('[Mode List] mode.js core not found — extension not installed.')

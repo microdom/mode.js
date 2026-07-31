@@ -1,11 +1,6 @@
 /*!
- * Mode Atom — Microdom Mode (mode.js family)
- * MIT License — Copyright (c) 2025 Silvio Corigliano
- *
- * The unit of state. Reactive primitives: atom, computed, effect.
- * Zero DOM. Nothing to "install": just import it.
- * The atom protocol: { get, sub } — anything speaking it can be bound with µ.
- * Mode Atom makes atoms; Mode Data cells and computeds already speak it.
+ * Mode Atom — mode.js family · MIT
+ * (c) 2025 Silvio Corigliano · https://microdom.dev/mode-js
  */
 
 export function atom(initial) {

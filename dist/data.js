@@ -1,28 +1,9 @@
 // src/data.js
 /*!
- * Mode Data — Microdom Mode (mode.js family)
- * MIT License — Copyright (c) 2025 Silvio Corigliano
- *
- * Columnar state engine for high-frequency data (polling/WebSocket).
- * Zero DOM. Triple diff filter (global → row → cell) with granular
- * per-row notifications. The bridge to the µ language is cell(id, field):
- * it returns an object speaking the atom protocol { get, sub, set } —
- * bindable with µ and composable with Mode Atom's computed()/effect().
- *
- * Design guarantees:
- *   - normalized keys (String) in ALL maps — numeric or string pk
- *   - Level 1 filter (global payload hash)
- *   - O(1) previous-row lookup (Map) — fit for 500/1000+ rows
- *   - per-cell diff by field NAME → survives column reordering
- *   - removed-row cleanup (no ghost hashes or idMap entries)
- *
- * Design note (user fields, e.g. "rank"): patch() updates the store and
- * notifies, but if the remote feed sends the old value again, the feed
- * wins. Keep fully-local fields out of the feed payload, or re-inject
- * them into it as the demo does.
+ * Mode Data — mode.js family · MIT
+ * (c) 2025 Silvio Corigliano · https://microdom.dev/mode-js
  */
 var DataStore = class {
-  /** @param {string} pk — field acting as the unique ID (default "id") */
   constructor(pk = "id") {
     this.pk = pk;
     this.fields = [];
@@ -36,14 +17,14 @@ var DataStore = class {
   _k(id) {
     return String(id);
   }
-  /** Per-row subscription: cb receives ONLY the fields that changed. */
+  // per-row subscription: cb receives only the fields that changed
   subscribe(id, callback) {
     const k = this._k(id);
     if (!this.subscriptions.has(k)) this.subscriptions.set(k, /* @__PURE__ */ new Set());
     this.subscriptions.get(k).add(callback);
     return () => this.subscriptions.get(k)?.delete(callback);
   }
-  /** Local write (user input): granular and instantaneous. */
+  // user fields: the feed wins — keep local fields out of the payload, or re-inject them
   patch(id, changes) {
     const k = this._k(id);
     const rowIndex = this.idMap.get(k);
@@ -63,7 +44,7 @@ var DataStore = class {
       if (subs) subs.forEach((cb) => cb(updatedFields));
     }
   }
-  /** Update engine (API/socket payload). */
+  // update engine (API/socket payload)
   update(data) {
     const currentHash = JSON.stringify(data.values);
     if (currentHash === this._lastHash) return;
@@ -109,13 +90,7 @@ var DataStore = class {
     const colIdx = this.fields.indexOf(fieldName);
     return rowIdx !== void 0 && colIdx !== -1 ? this.values[rowIdx][colIdx] : null;
   }
-  /**
-   * cell(id, field) — the bridge to the atom protocol.
-   *   get()          → current value
-   *   sub(fn, now)   → notifies ONLY when that field of that row changes
-   *   set(v)         → patch({ field: v })  (writable cell)
-   * Cached: asking for the same cell twice returns the same object.
-   */
+  // atom-protocol bridge; cached — the same (id, field) returns the same cell object
   cell(id, fieldName) {
     const k = this._k(id) + " " + fieldName;
     let c = this._cells.get(k);
