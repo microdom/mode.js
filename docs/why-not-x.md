@@ -19,7 +19,7 @@ no visual glitches. This is the sortable demo in this repository (core `µ` only
 | jQuery | jQuery + jQuery UI (or a sortable plugin) | ≈ 90–120 KB |
 | React | React + ReactDOM + a sortable library | ≈ 45–70 KB |
 | Vue | Vue + a sortable library | ≈ 35–60 KB |
-| **Mode** | mode.js core **7.5 KB** + demo code ≈ 1.5 KB | **≈ 9 KB** |
+| **Mode** | mode.js core **7.4 KB** + demo code ≈ 1.5 KB | **≈ 8.9 KB** |
 
 Most jQuery sortable solutions depend on jQuery UI, which alone outweighs the entire
 Mode stack for this task.
@@ -37,7 +37,7 @@ is the coinlist scenario.
 |-------|---------------|----------------------|
 | React | React + ReactDOM + a state library + list virtualization | ≈ 60–90 KB |
 | Vue | Vue + a store + list virtualization | ≈ 45–70 KB |
-| **Mode** | mode.js core + atom + data | **≈ 12 KB** |
+| **Mode** | mode.js core + atom + data | **≈ 11 KB** |
 
 At 500 rows updating continuously, the framework stacks reach for list virtualization to
 keep re-render cost bounded, and for a state library to keep updates granular. Mode Data

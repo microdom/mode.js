@@ -24,8 +24,8 @@ framework ships and then runs a runtime the content never needed:
   is real infrastructure — CPU, energy, memory — spent to display text and images.
 
 Microdom does not reduce the application stack; it declines to install one where pages
-never required it. The core is **7.5 KB** minified; grammar + atom + list + data is
-**14.3 KB**; with Move, **20.3 KB**. Zero dependencies, no build step.
+never required it. The core is **7.4 KB** minified; grammar + atom + list + data is
+**12.3 KB**; with Move, **17.6 KB**. Zero dependencies, no build step.
 
 ## Three doctrines, one synthesis
 
