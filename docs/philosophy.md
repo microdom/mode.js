@@ -1,113 +1,65 @@
-# Mode JS — Philosophy
+# Philosophy
 
-Mode JS is built around one idea:
+**Most of the web is content. It shouldn't cost application infrastructure.**
+Blogs, news sites, documentation, catalogs — more than half the web serves pages, not
+apps. Microdom is an engineering standard for exactly that web: full interactivity,
+reactive data, animation — built on the browser's native engine, in kilobytes that
+respect the reader's battery, data plan and RAM.
 
-> **Interactions are not features.  
-> They are relationships between movement, intent, and structure.**
+## The resource argument
 
----
+This is a measurable claim, not a preference. A page assembled from an application
+framework ships and then runs a runtime the content never needed:
 
-## The problem with most interaction libraries
+- **Browser RAM.** Each framework app keeps its component tree, virtual DOM and state
+  graph resident. A single tab commonly holds tens of megabytes of JS heap beyond the
+  document itself; a 10-tab session of such apps easily exceeds **1 GB** of resident
+  memory. Native pages hold the document and not much more.
+- **Mobile data and battery.** Every megabyte of shipped JavaScript is downloaded over
+  the reader's connection, then parsed, compiled and executed on the reader's CPU —
+  the most energy-expensive work a page does. On content that could have been static,
+  that cost is paid on every cold visit, disproportionately on low-end phones.
+- **Process overhead.** Hydration, scheduling and re-render cycles run for pages whose
+  content never changes after paint. Multiplied by millions of page views, the aggregate
+  is real infrastructure — CPU, energy, memory — spent to display text and images.
 
-Most libraries start with a goal:
-- “sortable”
-- “draggable”
-- “resizable”
+Microdom does not reduce the application stack; it declines to install one where pages
+never required it. The core is **7.5 KB** minified; grammar + atom + list + data is
+**14.3 KB**; with Move, **20.3 KB**. Zero dependencies, no build step.
 
-Then they build abstractions *around that goal*.
+## Three doctrines, one synthesis
 
-Over time, this leads to:
-- large APIs
-- special cases
-- flags and configuration
-- broken edge cases
-- poor touch behavior
+**The same synthesis that shortens the code shortens the execution.** What you don't
+write, the browser doesn't run: no virtual DOM to diff, no render cycles to schedule, no
+wrappers to allocate. Granular bindings touch only the cell that changed. And a good
+default is *state you never have to compute* — a decision already made, sitting there,
+free. Readability, weight and runtime economy are not three virtues: they are one
+synthesis, seen from three sides.
 
-The abstraction becomes heavier than the interaction itself.
+The weight numbers above are the visible face of this. The other two faces follow from
+the same decision — to phrase the native platform rather than replace it.
 
----
+**µ doesn't wrap the DOM — it phrases it.** Every output is a plain native element or
+NodeList: no wrapper objects, no library residue mounted on nodes, no re-implemented
+events. µ abstracts the *phrasing* of your code, never the objects it hands you. That's
+why Mode coexists with any other library, and why leaving it costs nothing: your DOM was
+native all along.
 
-## Mode JS takes the opposite approach
+Because nothing is wrapped, there is nothing to reconcile and nothing to tear down. An
+element touched by µ is indistinguishable from one written by hand — which is what makes
+the runtime economy above possible in the first place.
 
-Mode JS does **not** model behaviors.
+**Classes are state, not decoration.** Static design lives in the cascade — zero classes.
+State lives first in native attributes (`disabled`, `aria-*`, `:checked`). A class is the
+marker of last resort: a circumstance no native tag can express — a price turning `neg`,
+a row going `stale`. That's why Mode markup stays clean: every class you *do* see means
+something is happening right now.
 
-It models:
-- pointer movement
-- intent boundaries
-- ownership of motion
-- spatial relationships
-
-Everything else is composed *outside* the core.
-
----
-
-## Intent is explicit
-
-On desktop:
-- intent is obvious
-- movement is precise
-
-On touch:
-- intent is ambiguous
-- movement is noisy
-
-Mode JS does not guess intent.
-It requires you to define it.
-
-This is why interactions built with Mode JS feel stable —
-especially on touch devices.
-
----
-
-## Structure matters more than state
-
-Mode JS encourages you to think in terms of:
-- containers
-- items
-- boundaries
-- ownership
-
-Not:
-- indices
-- flags
-- modes
-- magic states
-
-This makes edge cases (like empty containers) *first-class*, not bugs.
+This is the same principle applied to markup: express state where the platform already
+expresses it, and reach for a class only for the residue the platform cannot name. The
+document stays legible to browsers, assistive technology and machine readers alike.
 
 ---
 
-## Minimalism is not a constraint
-
-Mode JS is small because:
-- it refuses to accumulate features
-- it avoids premature abstraction
-- it leaves decisions to the user
-
-Small size is a **consequence**, not a goal.
-
----
-
-## Demos are not features
-
-Everything in `/demos` exists to answer one question:
-
-> “How would you *think* with Mode JS?”
-
-If something belongs in a demo but not in the core —
-that’s a success, not a limitation.
-
----
-
-## Final thought
-
-Mode JS is not trying to be popular.
-
-It is trying to be **honest**.
-
-If you value:
-- clarity over convenience
-- composition over configuration
-- intent over magic
-
-Mode JS is for you.
+**Not a smaller version of the app stack — a different model for the pages that never
+needed one.**

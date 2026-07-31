@@ -1,136 +1,83 @@
 # Mental Models
 
-Mode JS is easier to use when you stop thinking in terms of
-*features* and start thinking in terms of *relationships*.
-
-This document describes the mental models that guide Mode JS usage.
+Five models for working with Mode 2.0. Each is small; together they are the whole
+way of thinking.
 
 ---
 
-## 1. Movement comes first
+## 1. µ is a DOM crafter, not a component factory
 
-Most UI libraries start with components or state.
+µ does not produce components. It reads, writes and binds native nodes at whatever
+granularity the moment requires — one attribute, one text node, a whole list. There is
+no unit you must adopt, no tree you must own. You point µ at an element and phrase what
+should happen:
 
-Mode JS starts with **movement**.
+```js
+µ("#price", { text: "42.10" })
+µ("/tr.stale/", { classes: { add: "flash" } })
+```
 
-Before asking:
-- “What is this?”
-- “What component owns it?”
-
-Ask instead:
-- “What can move?”
-- “Who owns that movement?”
-- “When does movement begin and end?”
-
-Movement is the primitive.
-Everything else is derived.
+The output is always a plain element or NodeList. Think in surfaces to touch, not
+components to mount.
 
 ---
 
-## 2. Intent is not implicit
+## 2. Grammar and vocabulary
 
-On desktop, intent is obvious.
-On touch, intent is ambiguous.
+The core is a **grammar**: selection, reading, writing, traversal, binding — the fixed
+rules for phrasing DOM work. Modules are **vocabulary** you install into that grammar:
+Mode Move adds `slideUp`/`animate`, Mode List adds `list`. The import is the
+installation, and each module registers against the core it finds:
 
-Mode JS never assumes intent.
+```js
+import µ from "@microdom/mode"
+import "@microdom/mode/move"    // vocabulary: animation
+import "@microdom/mode/list"    // vocabulary: keyed rendering
+```
 
-Instead, intent must be **earned**:
-- by distance
-- by direction
-- by time
-- or by explicit rules
-
-This is why interactions built with Mode JS feel stable —
-especially on touch devices.
-
----
-
-## 3. Containers are first-class citizens
-
-Most implementations think in terms of items.
-
-Mode JS encourages thinking in terms of **containers**:
-- lists
-- regions
-- boundaries
-- drop zones
-
-An empty container is still a container.
-
-This makes edge cases structural instead of conditional.
+Learn the grammar once; add only the words a page actually speaks.
 
 ---
 
-## 4. Structure beats state
+## 3. The atom protocol — two methods
 
-State-based interactions tend to grow:
-- flags
-- modes
-- booleans
-- special cases
+A reactive source is any object with `get()` and `sub(fn)`. That is the entire contract.
+Hand one to a helper and µ keeps that helper in sync; hand a plain value and it writes
+once:
 
-Mode JS favors **structure**:
-- where something is
-- what it belongs to
-- who owns it
+```js
+µ("#price", { text: 42 })         // writes once
+µ("#price", { text: priceAtom })  // keeps writing
+```
 
-When structure is correct, state becomes trivial.
-
----
-
-## 5. Ownership of movement matters
-
-At any moment, movement has an owner:
-- the pointer
-- the dragged item
-- the container
-- or nothing at all
-
-Being explicit about ownership prevents:
-- race conditions
-- ghost interactions
-- stuck states
-
-Mode JS encourages you to *transfer* ownership consciously.
+A Mode Atom, a Mode Data cell, or your own object all bind the same way, because they all
+speak the same two methods. Bindings are granular: only the cell that changed is touched.
 
 ---
 
-## 6. Demos are thinking tools
+## 4. Classes are state
 
-Demos in this repository are not:
-- plugins
-- extensions
-- presets
+**Classes are state, not decoration.** Static design lives in the cascade — zero classes.
+State lives first in native attributes (`disabled`, `aria-*`, `:checked`). A class is the
+marker of last resort: a circumstance no native tag can express — a price turning `neg`,
+a row going `stale`. That's why Mode markup stays clean: every class you *do* see means
+something is happening right now.
 
-They are **mental exercises**.
+In a live table, the price cell carries no class until it moves; then a bound computed
+sets exactly one:
 
-Each demo answers:
-> “What happens if we apply these models to a real interaction?”
+```js
+µ(cell, { clss: computed(() => ({ [dir.get()]: true }), [dir]) }) // "pos" or "neg"
+```
 
-The sortable demo is not about sorting.
-It’s about intent, structure, and movement.
-
----
-
-## 7. Small code is a consequence
-
-Mode JS does not chase small size.
-
-Small size emerges because:
-- fewer assumptions are made
-- fewer abstractions are layered
-- fewer features are accumulated
-
-When mental models are correct,
-the code naturally shrinks.
+Read the markup and you read the live state — nothing decorative in the way.
 
 ---
 
-## Final thought
+## 5. Defaults are decisions already made
 
-If an interaction feels hard to express with Mode JS,
-don’t add features.
-
-Revisit the mental model.
-
-The solution is usually structural, not technical.
+A good default is *state you never have to compute*. If the common case is expressed in
+the cascade and in native attributes, the running code has nothing to decide for it — the
+decision was made once, at authoring time, and sits there for free. Reach for a binding
+only where the value genuinely changes at runtime; leave everything else to the defaults
+the platform already gives you. The cheapest update is the one that never runs.

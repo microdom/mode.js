@@ -1,67 +1,59 @@
 # Why not X?
 
-### Why code weight matters
+Modern UI tooling optimizes for developer convenience; the reader pays for it in
+downloaded, parsed and executed bytes. Before asking how easy something is to build,
+ask how much code it takes to exist — and to keep running.
 
-Modern UI tooling often optimizes for **developer convenience**, not for
-**interaction efficiency**.
-
-The result is a growing baseline of:
-- runtime code
-- abstractions
-- dependencies
-- indirection layers
-
-Mode JS takes a different stance:
-
-> **Before asking _how easy_ something is to build,  
-> ask _how much code_ it takes to exist.**
+Every stack below is compared on the same two concrete tasks. Sizes are **minified,
+without gzip**, and intentionally conservative and approximate.
 
 ---
 
-## The reference interaction
+## Reference case 1 — multi-list sortable
 
-All comparisons below answer a single, concrete question:
+Multi-list sortable, cross-list dragging, touch + pointer support, empty-list handling,
+no visual glitches. This is the sortable demo in this repository (core `µ` only).
 
-> **How many kilobytes of code and dependencies do you need  
-> to build this sortable interaction?**
+| Stack | What you need | Approx. weight (min) |
+|-------|---------------|----------------------|
+| jQuery | jQuery + jQuery UI (or a sortable plugin) | ≈ 90–120 KB |
+| React | React + ReactDOM + a sortable library | ≈ 45–70 KB |
+| Vue | Vue + a sortable library | ≈ 35–60 KB |
+| **Mode** | mode.js core **7.5 KB** + demo code ≈ 1.5 KB | **≈ 9 KB** |
 
-**Features included:**
-- multi-list sortable
-- cross-list dragging
-- touch + pointer support
-- empty list handling
-- stable behavior (no visual glitches)
-
-This is the exact sortable demo included in this repository.
-
----
-
-## Code weight comparison
-
-| Stack | What you need | Approx. weight |
-|------|---------------|----------------|
-| jQuery | jQuery + jQuery UI (or plugin) | ≈ 90–120 KB |
-| React | React + ReactDOM + sortable library | ≈ 45–70 KB |
-| Vue | Vue + sortable library | ≈ 35–60 KB |
-| **Mode JS** | Mode JS + demo code | **≈ 6 KB** |
-
-> Sizes are **minified, without gzip**, and intentionally conservative.
+Most jQuery sortable solutions depend on jQuery UI, which alone outweighs the entire
+Mode stack for this task.
 
 ---
 
-## jQuery
+## Reference case 2 — live-data table
 
-**What you get**
-- Mature ecosystem
-- Familiar API
+A table of **500 instruments** updating from a feed: per-cell reactive updates (only the
+cells whose values changed repaint), a two-way user field (an editable column the reader
+owns, which survives feed refreshes), and stable scrolling under a high update rate. This
+is the coinlist scenario.
 
-**What you pay**
-- Large baseline
-- Legacy abstractions
-- Touch edge cases
-- Heavy DOM mutation patterns
+| Stack | What you need | Approx. weight (min) |
+|-------|---------------|----------------------|
+| React | React + ReactDOM + a state library + list virtualization | ≈ 60–90 KB |
+| Vue | Vue + a store + list virtualization | ≈ 45–70 KB |
+| **Mode** | mode.js core + atom + data | **≈ 12 KB** |
 
-**Reality**
+At 500 rows updating continuously, the framework stacks reach for list virtualization to
+keep re-render cost bounded, and for a state library to keep updates granular. Mode Data
+diffs the feed at three levels (payload → row → cell) and hands each changed field to the
+DOM through the atom protocol, so only the cells that moved are written — no virtualization
+layer, no diff of a shadow tree. The two-way user field is a writable cell that the feed
+does not overwrite unless it re-injects the value.
 
-Most jQuery sortable solutions depend on **jQuery UI**, which alone
-outweighs the entire Mode JS sortable dem
+```js
+const store = new DataStore("symbol")
+µ(priceCell, { text: store.cell("BTC", "price"), clss: dirClass })
+```
+
+---
+
+Numbers are labeled approximate on purpose: exact totals depend on versions and which
+helper libraries a team picks. The gap is structural, not incidental — the frameworks
+ship a runtime to manage a tree they own; Mode ships a grammar for the tree the browser
+already has.

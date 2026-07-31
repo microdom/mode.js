@@ -104,6 +104,8 @@ import "@microdom/mode/list"    // registers the list vocabulary
 µ("#books", { list: { source: booksAtom, key: b => b.id, mount } })
 ```
 
+Import the core before any extension — extensions register against it at import time.
+
 Registration is **composable**: each extension wraps the previous `µ._ext`
 instead of replacing it, so several can coexist in one dispatch. It is also
 **guarded** — loaded without the core present, an extension warns and no-ops
@@ -131,9 +133,13 @@ strings; `NaN` and `±Infinity` are ignored.
 
 ## Philosophy
 
-> Movement first. Intent is explicit. Structure matters more than features.
+> **Most of the web is content. It shouldn't cost application infrastructure.**
+>
+> Not a smaller version of the app stack — a different model for the pages that
+> never needed one.
 
-Read more in [`docs/philosophy.md`](docs/philosophy.md) and
+Read more in [`docs/philosophy.md`](docs/philosophy.md),
+[`docs/mental-models.md`](docs/mental-models.md) and
 [`docs/why-not-x.md`](docs/why-not-x.md).
 
 ## License
