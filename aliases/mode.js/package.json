@@ -1,0 +1,59 @@
+{
+  "name": "@microdom/mode.js",
+  "version": "2.0.0",
+  "description": "Alias of @microdom/mode (Mode.js, µ — the MicroDOM reactive micro-library). Install either; the canonical package is @microdom/mode.",
+  "homepage": "https://microdom.dev/mode-js",
+  "type": "module",
+  "types": "./dist/mode.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/mode.d.ts",
+      "import": "./dist/mode.js"
+    },
+    "./atom": {
+      "types": "./dist/atom.d.ts",
+      "import": "./dist/atom.js"
+    },
+    "./list": {
+      "types": "./dist/list.d.ts",
+      "import": "./dist/list.js"
+    },
+    "./data": {
+      "types": "./dist/data.d.ts",
+      "import": "./dist/data.js"
+    },
+    "./move": {
+      "types": "./dist/move.d.ts",
+      "import": "./dist/move.js"
+    },
+    "./movedom": {
+      "types": "./dist/move.d.ts",
+      "import": "./dist/move.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "@microdom/mode": "^2.0.0"
+  },
+  "keywords": [
+    "mode.js",
+    "mode-js",
+    "modejs",
+    "microdom",
+    "reactive",
+    "micro-library",
+    "alias"
+  ],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/microdom/mode.js.git"
+  }
+}

@@ -13,3 +13,7 @@ demos/lab/
 # OS / editor
 .DS_Store
 Thumbs.db
+
+# Alias package artifacts (copied from dist/ at publish time)
+aliases/*/dist/
+aliases/*/LICENSE
