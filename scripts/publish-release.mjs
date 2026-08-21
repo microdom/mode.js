@@ -5,6 +5,10 @@
  * so both `npm install` and the jsdelivr `/npm/<alias>/dist/...` CDN routes serve
  * byte-identical builds.
  *
+ * Idempotent: any package whose name@version is already on npm is skipped, so the
+ * script is safe to re-run — e.g. when the canonical is already published and only
+ * the aliases are new, or to resume after a mid-run failure.
+ *
  * Run from the repo root:
  *   node scripts/publish-release.mjs                # publish canonical + aliases
  *   node scripts/publish-release.mjs --dry-run      # pack everything, publish nothing
@@ -14,8 +18,8 @@
  * impractical interactively — use an npm automation/granular token (no OTP) so
  * the whole run is non-interactive. --otp is provided for tokenless single runs.
  *
- * Fails LOUDLY and stops on the first error: leaving versions out of lockstep is
- * worse than a clean failure you can re-run.
+ * Fails LOUDLY and stops on the first real error: leaving versions out of lockstep
+ * is worse than a clean failure you can re-run.
  */
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, rmSync, cpSync } from 'node:fs'
@@ -32,15 +36,30 @@ const rootPkg = readJSON(join(ROOT, 'package.json'))
 const VERSION = rootPkg.version
 const CANONICAL = rootPkg.name
 
-function publish(dir, label) {
+const npm = (a, opts = {}) => execFileSync('npm', a, { shell: process.platform === 'win32', ...opts })
+
+function isPublished(name, version) {
+  try {
+    const out = npm(['view', `${name}@${version}`, 'version'], { stdio: ['ignore', 'pipe', 'ignore'] })
+    return out.toString().trim() === version
+  } catch {
+    return false // 404 → not published
+  }
+}
+
+function publish(dir, name) {
+  if (!DRY && isPublished(name, VERSION)) {
+    console.log(`↷ skip ${name}@${VERSION} — already on npm`)
+    return
+  }
   const cmd = ['publish']
   if (DRY) cmd.push('--dry-run')
   if (OTP) cmd.push(`--otp=${OTP}`)
-  process.stdout.write(`\n▶ npm ${cmd.join(' ')}  (${label} @ ${dir})\n`)
+  process.stdout.write(`\n▶ npm ${cmd.join(' ')}  (${name} @ ${dir})\n`)
   try {
-    execFileSync('npm', cmd, { cwd: dir, stdio: 'inherit', shell: process.platform === 'win32' })
-  } catch (e) {
-    console.error(`\n✖ FAILED to publish ${label}. Stopping — fix and re-run.`)
+    npm(cmd, { cwd: dir, stdio: 'inherit' })
+  } catch {
+    console.error(`\n✖ FAILED to publish ${name}. Stopping — fix and re-run.`)
     console.error(`  Packages already published in this run cannot be un-published; re-run only the remaining ones.`)
     process.exit(1)
   }
@@ -68,10 +87,9 @@ if (existsSync(aliasesRoot)) {
     writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
 
     // embed a byte-identical copy of the canonical build + license
-    const distSrc = join(ROOT, 'dist')
     const distDst = join(dir, 'dist')
     rmSync(distDst, { recursive: true, force: true })
-    cpSync(distSrc, distDst, { recursive: true })
+    cpSync(join(ROOT, 'dist'), distDst, { recursive: true })
     const lic = join(ROOT, 'LICENSE')
     if (existsSync(lic)) cpSync(lic, join(dir, 'LICENSE'))
 
