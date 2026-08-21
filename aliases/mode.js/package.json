@@ -1,6 +1,6 @@
 {
   "name": "@microdom/mode.js",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Alias of @microdom/mode (Mode.js, µ — the MicroDOM reactive micro-library). Install either; the canonical package is @microdom/mode.",
   "homepage": "https://microdom.dev/mode-js",
   "type": "module",
@@ -37,7 +37,7 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@microdom/mode": "^2.0.0"
+    "@microdom/mode": "^2.0.1"
   },
   "keywords": [
     "mode.js",

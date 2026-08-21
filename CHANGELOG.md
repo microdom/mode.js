@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.1
+
+Metadata only — no code or build changes. package.json now carries a description,
+discoverability keywords (`mode.js`, `mode-js`, `modejs`, …) and `homepage` →
+microdom.dev/mode-js, so npm/search/AI indexes can find the package from its branding.
+Alias packages `@microdom/mode.js` and `@microdom/mode-js` track this version.
+
 ## 2.0.0
 
 µ binds reactive sources natively: any object with get()/sub() (the atom protocol)
