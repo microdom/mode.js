@@ -1,6 +1,6 @@
 {
   "name": "@microdom/mode",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Mode.js (µ) — the MicroDOM reactive micro-library. Canonical package.",
   "type": "module",
   "exports": {
