@@ -444,15 +444,22 @@ declare namespace µ {
   function e(name: string, detail?: unknown, bubbles?: boolean): CustomEvent | Event;
 
   /**
-   * Shorthand for `element.addEventListener(event, handler)`.
+   * Shorthand for `element.addEventListener(event, handler, options)`.
+   * `options` is passed through untouched: `true` for the capture phase, or
+   * `{ capture, once, passive, signal }`. An `AbortSignal` is µ.l's inverse.
    *
    * @example
    * µ.l(document, 'keydown', (e) => console.log(e.key))
+   * µ.l(form, 'focus', onFocus, true)              // capture phase
+   * const ac = new AbortController()
+   * µ.l(window, 'resize', onResize, { signal: ac.signal })
+   * ac.abort()                                       // unsubscribes
    */
   function l(
     element: HTMLElement | Document | Window | EventTarget,
     event: string,
     handler: ModeEventHandler,
+    options?: boolean | AddEventListenerOptions,
   ): void;
 
   /**

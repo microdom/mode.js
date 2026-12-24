@@ -41,6 +41,12 @@ price.set(12.50)                 // #price updates on its own
 µ("#qty", { value: qtyAtom })    // two-way for form controls
 ```
 
+> **One reactive subscription per helper, per element.** Binding `attr`/`css`/`classes`
+> reactively a second time releases the previous binding, silently and by design —
+> derive the whole command from one computed. The duplicate-key trick
+> (`attr`, `_attr`, `attr_` in one call) is for plain writes only.
+> See [docs/mental-models.md](docs/mental-models.md#3-the-atom-protocol--two-methods).
+
 ---
 
 ## The family

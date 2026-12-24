@@ -255,7 +255,7 @@ function µ(el, fns) {
     function parents(p) {
         if (!isEl(_el)) return false
         const parents = []
-        el = _el
+        let el = _el
         while ((el = el.parentNode) && el !== document) {
             if (!p || el.matches(p)) parents.push(el)
         }
@@ -276,7 +276,7 @@ function µ(el, fns) {
     }
     function children(p) {
         if (!isEl(_el)) return false
-        el = [..._el.children].filter((child) => p ? child.matches(p) : child)
+        const el = [..._el.children].filter((child) => p ? child.matches(p) : child)
         el_(el)
     }
 
@@ -300,17 +300,17 @@ function µ(el, fns) {
     }
     function siblingsAll(p) {
         if (!isEl(_el)) return false
-        el = [..._el.parentNode.children].filter((child) => p ? child.matches(p) : child)
+        const el = [..._el.parentNode.children].filter((child) => p ? child.matches(p) : child)
         el_(el)
     }
     function siblings(p) {
         if (!isEl(_el)) return false
-        el = [..._el.parentNode.children].filter((child) => p ? child.matches(p) && child !== _el : child !== _el)
+        const el = [..._el.parentNode.children].filter((child) => p ? child.matches(p) && child !== _el : child !== _el)
         el_(el)
     }
     function filter(p) {
         if (!isList(_el) || !p) return false
-        el = [..._el].filter((item) => item.matches(p))
+        const el = [..._el].filter((item) => item.matches(p))
         el_(el)
     }
     function wrap(p) {
@@ -324,7 +324,7 @@ function µ(el, fns) {
 }
 //////// HELPERS
 µ.e = ( e , d=null , b = !0 )=> b? new CustomEvent( e, { detail: d, bubbles: b }):new Event(e)
-µ.l = ( n , e , fn) => n.addEventListener(e,(fn))
+µ.l = ( n , e , fn, o ) => n.addEventListener(e, fn, o)
 µ.d =  ( e, n=null  )=> n ? n.dispatchEvent(e) : null
 µ.t = ( e, o=null) =>  ( e.preventDefault(), e.stopPropagation(), o)? µ(e.target.closest(o)): e.target
 µ.a = ( b , t=null) => t? t=='array'? Array.from(b) : Object[t](b) : Object.entries(b)

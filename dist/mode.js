@@ -304,9 +304,9 @@ function \u00B5(el, fns) {
   function parents(p) {
     if (!isEl(_el)) return false;
     const parents2 = [];
-    el = _el;
-    while ((el = el.parentNode) && el !== document) {
-      if (!p || el.matches(p)) parents2.push(el);
+    let el2 = _el;
+    while ((el2 = el2.parentNode) && el2 !== document) {
+      if (!p || el2.matches(p)) parents2.push(el2);
     }
     _el = parents2;
   }
@@ -324,8 +324,8 @@ function \u00B5(el, fns) {
   }
   function children(p) {
     if (!isEl(_el)) return false;
-    el = [..._el.children].filter((child) => p ? child.matches(p) : child);
-    el_(el);
+    const el2 = [..._el.children].filter((child) => p ? child.matches(p) : child);
+    el_(el2);
   }
   function last(p) {
     if (!isList(_el) && !isArr(_el)) return null;
@@ -346,18 +346,18 @@ function \u00B5(el, fns) {
   }
   function siblingsAll(p) {
     if (!isEl(_el)) return false;
-    el = [..._el.parentNode.children].filter((child) => p ? child.matches(p) : child);
-    el_(el);
+    const el2 = [..._el.parentNode.children].filter((child) => p ? child.matches(p) : child);
+    el_(el2);
   }
   function siblings(p) {
     if (!isEl(_el)) return false;
-    el = [..._el.parentNode.children].filter((child) => p ? child.matches(p) && child !== _el : child !== _el);
-    el_(el);
+    const el2 = [..._el.parentNode.children].filter((child) => p ? child.matches(p) && child !== _el : child !== _el);
+    el_(el2);
   }
   function filter(p) {
     if (!isList(_el) || !p) return false;
-    el = [..._el].filter((item) => item.matches(p));
-    el_(el);
+    const el2 = [..._el].filter((item) => item.matches(p));
+    el_(el2);
   }
   function wrap(p) {
     const add = (e2, w) => {
@@ -369,7 +369,7 @@ function \u00B5(el, fns) {
   return isArr(_el) && _el.length === 0 ? null : _el;
 }
 \u00B5.e = (e2, d = null, b = true) => b ? new CustomEvent(e2, { detail: d, bubbles: b }) : new Event(e2);
-\u00B5.l = (n, e2, fn) => n.addEventListener(e2, fn);
+\u00B5.l = (n, e2, fn, o) => n.addEventListener(e2, fn, o);
 \u00B5.d = (e2, n = null) => n ? n.dispatchEvent(e2) : null;
 \u00B5.t = (e2, o = null) => (e2.preventDefault(), e2.stopPropagation(), o) ? \u00B5(e2.target.closest(o)) : e2.target;
 \u00B5.a = (b, t = null) => t ? t == "array" ? Array.from(b) : Object[t](b) : Object.entries(b);

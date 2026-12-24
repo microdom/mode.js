@@ -53,6 +53,27 @@ once:
 A Mode Atom, a Mode Data cell, or your own object all bind the same way, because they all
 speak the same two methods. Bindings are granular: only the cell that changed is touched.
 
+**One subscription per helper.** An element holds one reactive binding per helper.
+Binding the same helper reactively again releases the previous binding — silently, by
+design: that is what keeps re-renders leak-free. So two reactive `attr` binds do not add
+up; the second replaces the first:
+
+```js
+// ✗ the second bind releases the first: only aria-busy stays live
+µ(btn, { attr: computed(() => ({ title: label.get() }), [label]) })
+µ(btn, { attr: computed(() => ({ "aria-busy": String(busy.get()) }), [busy]) })
+
+// ✓ one computed derives the whole command
+µ(btn, { attr: computed(() => ({
+  title: label.get(),
+  "aria-busy": String(busy.get()),
+}), [label, busy]) })
+```
+
+The duplicate-key trick (`{ attr: …, _attr: … }` — underscores are stripped, so the same
+helper runs twice in one call) is for **plain writes only**. With atoms, the second key
+is a re-bind and releases the first.
+
 ---
 
 ## 4. Classes are state

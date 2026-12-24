@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.1.0
+
+- **`µ.l` takes listener options.** `µ.l(node, event, fn, options)` passes `options`
+  straight to `addEventListener`: `true` for the capture phase, or
+  `{ capture, once, passive, signal }`. An `AbortSignal` gives µ.l the inverse it never
+  had — `ac.abort()` unsubscribes. Without a fourth argument nothing changes.
+- **Traversal helpers declare their own temporary.** `parents`, `children`, `siblings`,
+  `siblingsAll` and `filter` no longer reuse µ's `el` parameter as scratch space. This was
+  never a bug — two audits misread the reuse as a ReferenceError — so behaviour is
+  identical; a new core suite (`test/core.test.js`) now pins the helpers and µ.l.
+- **Re-binding is documented, not warned.** An element holds one reactive subscription
+  per helper: binding `attr`/`css`/`classes` reactively a second time releases the
+  previous binding, silently and by design. Derive the whole command from one computed;
+  the duplicate-key trick (`attr`, `_attr`) is for plain writes only. README and
+  `docs/mental-models.md` now say so. No code change.
+
+Sizes (`dist/mode.esm.min.js`, gzip -9): 7,616 → 7,637 B min, 3,069 → 3,060 B gz.
+IIFE `dist/mode.min.js`: 7,582 → 7,603 B min, 3,046 → 3,038 B gz. Other modules unchanged.
+
 ## 2.0.1
 
 Metadata only — no code or build changes. package.json now carries a description,
