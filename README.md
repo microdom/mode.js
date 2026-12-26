@@ -162,6 +162,20 @@ const kids = [...panel.childNodes]
 
 ---
 
+## Versioning & compatibility
+
+Mode follows semver: a patch fixes, a minor adds or fixes without removing anything,
+a major may remove or change documented behavior. Pin `@2` and you get every 2.x.
+
+| Release | Compatibility note |
+|---|---|
+| 2.2.0 | `attr` explicit writes now iterate NodeLists (were first-element-only, against the documented contract); `insert` accepts Node/Array/NodeList/fragment (were silently ignored) and, on a set of targets, inserts into the first (was a TypeError). Nothing removed; single-element behavior unchanged. |
+| 2.1.0 | `µ.l` gains an optional 4th `options` argument; additive. |
+
+Details in the [CHANGELOG](CHANGELOG.md).
+
+---
+
 ## Philosophy
 
 > **Most of the web is content. It shouldn't cost application infrastructure.**
