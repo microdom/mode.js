@@ -135,6 +135,22 @@ objects — so `µ(form, { attr: { method: "get" } })` still *sets* `method="get
 Finite numbers and bigints passed to `text`/`html`/`value` are coerced to
 strings; `NaN` and `±Infinity` are ignored.
 
+## Sets
+
+A selector between slashes (`'/li/'`, `['/i/', box]`), a NodeList or an array
+of elements is a set. Every write acts on the whole set; every read returns the
+first element's value.
+
+```js
+µ(["/i/", box], { attr: { del: "aria-current" } })   // removed from every <i>
+µ(["/i/", box], { attr: { tog: "hidden" } })         // each flips by its own state
+µ(["/i/", box], { attr: { get: "aria-current" } })   // read: the first <i>
+```
+
+Writes run on a snapshot, so a live list that shrinks while you write skips no
+node. `insert` takes one home: on a set, the first element receives the node —
+a node lives in one place; clone it yourself if you want copies.
+
 ---
 
 ## Philosophy

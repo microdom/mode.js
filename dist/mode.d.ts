@@ -99,14 +99,15 @@ export type ModeClassesCommand = Partial<Record<ModeClassOperation, string | str
 
 /**
  * Attribute manipulation. Keys are operations; values are attribute names /
- * values depending on the operation.
+ * values depending on the operation. On a set, writes (`set`, `del`, `tog`)
+ * act on every element; reads (`get`, `has`, `list`) return the first's.
  *
  * @example
  * µ('input', { attr: { set: { placeholder: 'Type here…' } } })
  * µ('input', { attr: { del: 'disabled' } })
  */
 export interface ModeAttrCommand {
-  /** Set an attribute: `{ attrName: attrValue }` */
+  /** Set one attribute (exactly one pair): `{ attrName: attrValue }` */
   set?: Record<string, string>;
   /** Get the value of an attribute by name */
   get?: string;
@@ -114,7 +115,7 @@ export interface ModeAttrCommand {
   del?: string;
   /** Check whether an attribute exists by name */
   has?: string;
-  /** Toggle a boolean attribute by name */
+  /** Toggle a boolean attribute by name — each element by its own state */
   tog?: string;
   /** List all attribute names on the element */
   list?: true;
@@ -164,8 +165,9 @@ export interface ModeCommands {
   value?: Bindable<string | number | bigint> | boolean | null | 'get';
 
   /**
-   * Insert content into the selection.
-   * - HTML string → appended via `insertAdjacentHTML`
+   * Insert content into the selection. A node lives in one place: on a set,
+   * the first element receives it (clone it yourself for copies).
+   * - HTML string → parsed and appended
    * - `HTMLElement` → appended via `appendChild`
    */
   insert?: string | HTMLElement;

@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.1.1
+
+Bugfix against the documented contract — the options table says every option iterates
+a NodeList; `attr`'s explicit write forms acted on the first element only, `insert` threw.
+
+- **`attr` explicit writes iterate.** `{ set }`, `{ del }` and `{ tog }` now act on every
+  element of a set (NodeList, `/selector/`, or array), on a snapshot taken before writing,
+  so live lists skip no node. `set` still writes exactly one pair. `tog` flips each element
+  by its own state, like `classes.toggle`. Reads (`get`, `has`, `list`, and the `null` read)
+  still return the first element's value. `classes`/`css` were already correct.
+- **`insert` takes one home.** On a set it no longer throws (`n.appendChild is not a
+  function`; an HTML string threw the same way): the first element receives the node — a
+  node lives in one place; clone it yourself if you want copies.
+- **Behaviour note:** code that relied on `{ set | del | tog }` touching only the first
+  element of a set changes — that behaviour was against the contract.
+
+Sizes (`dist/mode.esm.min.js`, gzip -9): 7,637 → 7,717 B min, 3,060 → 3,063 B gz.
+IIFE `dist/mode.min.js`: 7,603 → 7,683 B min, 3,038 → 3,040 B gz. Other modules unchanged.
+
 ## 2.1.0
 
 - **`µ.l` takes listener options.** `µ.l(node, event, fn, options)` passes `options`

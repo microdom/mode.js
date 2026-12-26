@@ -190,8 +190,10 @@ function \u00B5(el, fns) {
     return c.childElementCount === 1 ? c.firstElementChild : c;
   }
   function insert(p) {
-    if (isHtml(p)) _el.append(parseHTML(p));
-    else if (isEl(p)) _el.appendChild(p);
+    const h = isList(_el) || isArr(_el) ? _el[0] : _el;
+    if (!h) return;
+    if (isHtml(p)) h.append(parseHTML(p));
+    else if (isEl(p)) h.appendChild(p);
   }
   function on(p) {
     const add = (e2, fn, el2 = null) => {
@@ -245,32 +247,34 @@ function \u00B5(el, fns) {
     return classes(p);
   }
   function attr(p) {
-    const first2 = isList(_el) || isArr(_el) ? _el[0] : _el;
+    const W = isList(_el) || isArr(_el) ? [..._el] : [_el];
+    const first2 = W[0];
     const explicit = ["set", "get", "del", "has", "tog", "list"];
-    const bin = (el2, s, v) => {
+    const bin = (s, v) => {
       switch (s) {
         case "set":
-          el2.setAttribute(arr(v)[0][0], arr(v)[0][1]);
+          W.forEach((e2) => e2.setAttribute(arr(v)[0][0], arr(v)[0][1]));
           break;
         case "get":
-          return el2.getAttribute(v);
+          return first2.getAttribute(v);
         case "del":
-          el2.removeAttribute(v);
+          W.forEach((e2) => e2.removeAttribute(v));
           break;
         case "has":
-          return el2.hasAttribute(v);
+          return first2.hasAttribute(v);
         case "tog":
-          el2.toggleAttribute(v);
+          W.forEach((e2) => e2.toggleAttribute(v));
           break;
+        // each by its own state
         case "list":
-          return el2.getAttributeNames();
+          return first2.getAttributeNames();
       }
     };
     const reads = {};
     let hasRead = false;
     for (const [k, v] of Object.entries(p)) {
       if (explicit.includes(k)) {
-        const result = bin(first2, k, v);
+        const result = bin(k, v);
         if (result !== void 0) return result;
       } else if (v === null) {
         reads[k] = first2.getAttribute(k);
