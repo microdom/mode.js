@@ -192,8 +192,10 @@ function \u00B5(el, fns) {
   function insert(p) {
     const h = isList(_el) || isArr(_el) ? _el[0] : _el;
     if (!h) return;
-    if (isHtml(p)) h.append(parseHTML(p));
-    else if (isEl(p)) h.appendChild(p);
+    if (isStr(p)) {
+      if (isHtml(p)) h.append(parseHTML(p));
+    } else if (isArr(p) || isList(p)) h.append(...[...p]);
+    else if (p instanceof Node) h.appendChild(p);
   }
   function on(p) {
     const add = (e2, fn, el2 = null) => {

@@ -168,9 +168,10 @@ export interface ModeCommands {
    * Insert content into the selection. A node lives in one place: on a set,
    * the first element receives it (clone it yourself for copies).
    * - HTML string → parsed and appended
-   * - `HTMLElement` → appended via `appendChild`
+   * - `Node` (element incl. SVG, text node, fragment) → appended
+   * - Array / NodeList of nodes → appended in order from a snapshot (nodes move)
    */
-  insert?: string | HTMLElement;
+  insert?: string | Node | Node[] | NodeList;
 
   /** Attach one or more event listeners to the selection */
   on?: ModeOnConfig | ModeOnConfig[];

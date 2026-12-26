@@ -1,9 +1,12 @@
 # Changelog
 
-## 2.1.1
+## 2.2.0
 
-Bugfix against the documented contract — the options table says every option iterates
-a NodeList; `attr`'s explicit write forms acted on the first element only, `insert` threw.
+Two fixes, released together (the 2.1.1 tag was never published to npm).
+
+**(a) Sets are sets** — bugfix against the documented contract: the options table says
+every option iterates a NodeList; `attr`'s explicit write forms acted on the first element
+only, and `insert` threw.
 
 - **`attr` explicit writes iterate.** `{ set }`, `{ del }` and `{ tog }` now act on every
   element of a set (NodeList, `/selector/`, or array), on a snapshot taken before writing,
@@ -11,13 +14,21 @@ a NodeList; `attr`'s explicit write forms acted on the first element only, `inse
   by its own state, like `classes.toggle`. Reads (`get`, `has`, `list`, and the `null` read)
   still return the first element's value. `classes`/`css` were already correct.
 - **`insert` takes one home.** On a set it no longer throws (`n.appendChild is not a
-  function`; an HTML string threw the same way): the first element receives the node — a
-  node lives in one place; clone it yourself if you want copies.
+  function`): the first element receives the content — a node lives in one place; clone it
+  yourself if you want copies.
 - **Behaviour note:** code that relied on `{ set | del | tog }` touching only the first
   element of a set changes — that behaviour was against the contract.
 
-Sizes (`dist/mode.esm.min.js`, gzip -9): 7,637 → 7,717 B min, 3,060 → 3,063 B gz.
-IIFE `dist/mode.min.js`: 7,603 → 7,683 B min, 3,038 → 3,040 B gz. Other modules unchanged.
+**(b) `insert` accepts any DOM content.** Besides an HTML string, `insert` now takes any
+`Node` — an element (SVG included), a text node, a fragment — and an Array or NodeList of
+nodes, appended in order from a snapshot (nodes move; a live list such as `childNodes` is
+read before it empties). Previously these inputs were silently ignored. Keeping an
+element's live children and putting them back is now one phrase:
+`µ(el, { html: '', insert: kids })`. The target selector still requires an HTMLElement.
+
+Sizes (`dist/mode.esm.min.js`, gzip -9): 7,637 → 7,762 B min, 3,060 → 3,078 B gz
+((a) +80 / +3, (b) +45 / +15). IIFE `dist/mode.min.js`: 7,603 → 7,728 B min,
+3,038 → 3,055 B gz. Other modules unchanged.
 
 ## 2.1.0
 

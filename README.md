@@ -151,6 +151,15 @@ Writes run on a snapshot, so a live list that shrinks while you write skips no
 node. `insert` takes one home: on a set, the first element receives the node —
 a node lives in one place; clone it yourself if you want copies.
 
+`insert` takes an HTML string or any DOM content: an element (SVG included), a
+text node, a fragment, or an Array/NodeList of nodes — appended in order, moved,
+not copied:
+
+```js
+const kids = [...panel.childNodes]
+µ(panel, { html: "", insert: kids })   // put the same live nodes back
+```
+
 ---
 
 ## Philosophy

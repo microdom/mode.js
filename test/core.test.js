@@ -241,3 +241,82 @@ describe('sets are sets — helper × set matrix', () => {
     expect([...document.querySelectorAll('input')].map(e => e.value)).toEqual(['v', 'v', 'v'])
   })
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// insert takes any DOM content (2.2.0): Node (element incl. SVG, text node,
+// fragment) and Array / NodeList of nodes, on a snapshot. Previously these
+// inputs were silently ignored. On a set of targets, one home: the first.
+// ─────────────────────────────────────────────────────────────────────────────
+describe('insert — any DOM content', () => {
+  const SVG = 'http://www.w3.org/2000/svg'
+  let host
+  beforeEach(() => {
+    document.body.innerHTML = '<div id="host">old</div><div id="src"><b>1</b><i>2</i><u>3</u></div>'
+    host = document.getElementById('host')
+  })
+
+  it('array [element, text node, svg] after html:"" — order and text preserved', () => {
+    const b = document.createElement('b'); b.textContent = 'A'
+    const svg = document.createElementNS(SVG, 'svg')
+    µ(host, { html: '', insert: [b, document.createTextNode(' y '), svg] })
+    expect(host.innerHTML).toBe('<b>A</b> y <svg></svg>')
+    expect(host.lastChild).toBe(svg)
+  })
+  it('fragment with element + text enters whole', () => {
+    const f = document.createDocumentFragment()
+    f.append(document.createElement('em'), 'tail')
+    µ(host, { html: '', insert: f })
+    expect(host.innerHTML).toBe('<em></em>tail')
+  })
+  it('a loose text node and a loose SVG enter', () => {
+    µ(host, { html: '', insert: document.createTextNode('t') })
+    const svg = document.createElementNS(SVG, 'svg')
+    µ(host, { insert: svg })
+    expect(host.firstChild.nodeValue).toBe('t')
+    expect(host.lastChild).toBe(svg)
+  })
+  it('SVG nested in an array enters', () => {
+    const g = document.createElementNS(SVG, 'svg'); g.appendChild(document.createElementNS(SVG, 'circle'))
+    µ(host, { html: '', insert: [g] })
+    expect(host.querySelector('circle')).not.toBeNull()
+  })
+  it('live NodeList (childNodes, 3 children): all 3 arrive, source empties (a move, not a copy)', () => {
+    const src = document.getElementById('src')
+    µ(host, { html: '', insert: src.childNodes })
+    expect(host.innerHTML).toBe('<b>1</b><i>2</i><u>3</u>')
+    expect(src.childNodes.length).toBe(0)
+  })
+  it('static NodeList from a /selector/ moves too', () => {
+    µ(host, { html: '', insert: document.querySelectorAll('#src > *') })
+    expect(host.children.length).toBe(3)
+  })
+  it('regression: multi-root string and single element unchanged — identity and listeners intact', () => {
+    µ(host, { html: '', insert: '<p>a</p><p>b</p>' })
+    expect(host.querySelectorAll('p')).toHaveLength(2)
+    const btn = document.createElement('button'); let hits = 0
+    btn.addEventListener('click', () => hits++)
+    µ(host, { insert: btn })
+    expect(host.lastChild).toBe(btn); btn.click(); expect(hits).toBe(1)
+  })
+  it('a plain non-HTML string is still ignored', () => {
+    µ(host, { html: '', insert: 'plain' })
+    expect(host.innerHTML).toBe('')
+  })
+  it('round-trip: keep live children → html:"" → insert:kids restores identically, listeners alive', () => {
+    host.innerHTML = '<a>x</a>text<button>b</button>'
+    let hits = 0; host.querySelector('button').addEventListener('click', () => hits++)
+    const before = host.innerHTML, kids = [...host.childNodes]
+    µ(host, { html: '', insert: kids })
+    expect(host.innerHTML).toBe(before)
+    expect([...host.childNodes]).toEqual(kids)
+    host.querySelector('button').click(); expect(hits).toBe(1)
+  })
+  it('B + C: an array into a SET of targets — only the first receives it', () => {
+    document.body.innerHTML = '<i></i><i></i><i></i>'
+    const a = document.createElement('b'), t = document.createTextNode('z')
+    expect(() => µ('/i/', { insert: [a, t] })).not.toThrow()
+    const is = document.querySelectorAll('i')
+    expect(is[0].innerHTML).toBe('<b></b>z')
+    expect(is[1].innerHTML + is[2].innerHTML).toBe('')
+  })
+})

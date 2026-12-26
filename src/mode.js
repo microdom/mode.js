@@ -153,8 +153,10 @@ function µ(el, fns) {
         // a node lives in one place: on a set, the first element receives it
         const h = isList(_el) || isArr(_el) ? _el[0] : _el
         if (!h) return
-        if (isHtml(p)) h.append(parseHTML(p))
-        else if (isEl(p)) h.appendChild(p)
+        // any DOM content: string, Node (element incl. SVG, text, fragment), or a list of nodes
+        if (isStr(p)) { if (isHtml(p)) h.append(parseHTML(p)) }
+        else if (isArr(p) || isList(p)) h.append(...[...p]) // snapshot: nodes move, live lists shrink
+        else if (p instanceof Node) h.appendChild(p)
     }
     function on(p) {
         const add = (e, fn, el = null) => {
