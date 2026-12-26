@@ -45,7 +45,7 @@ describe('traversal helpers', () => {
     const list = document.getElementById('list')
     expect(ids(µ(list, { children: null }))).toEqual(['a', 'b', 'c', 'd'])
     expect(ids(µ(list, { children: '.item' }))).toEqual(['a', 'b', 'c'])
-    expect(µ(list, { children: '.nope' }).length).toBe(0)
+    expect(µ(list, { children: '.nope' })).toBe(null)          // no result is null (2.3.0)
   })
 
   it('siblings: the others, never the element itself', () => {
@@ -60,19 +60,19 @@ describe('traversal helpers', () => {
     expect(ids(µ(b, { siblingsAll: '.item' }))).toEqual(['a', 'b', 'c'])
   })
 
-  it('filter: narrows a NodeList; a null selector returns false', () => {
+  it('filter: narrows a NodeList; a null selector is no result (null)', () => {
     const lis = document.querySelectorAll('li')
     expect(ids(µ(lis, { filter: '.on' }))).toEqual(['b'])
-    expect(µ(lis, { filter: null })).toBe(false)
+    expect(µ(lis, { filter: null })).toBe(null)
   })
 
-  it('a non-element target returns false', () => {
+  it('a non-element target is no result: null (was false before 2.3.0)', () => {
     const lis = document.querySelectorAll('li')      // a NodeList, not an element
-    expect(µ(lis, { parents: null })).toBe(false)
-    expect(µ(lis, { children: null })).toBe(false)
-    expect(µ(lis, { siblings: null })).toBe(false)
-    expect(µ(lis, { siblingsAll: null })).toBe(false)
-    expect(µ(document.getElementById('b'), { filter: '.on' })).toBe(false) // element, not a list
+    expect(µ(lis, { parents: null })).toBe(null)
+    expect(µ(lis, { children: null })).toBe(null)
+    expect(µ(lis, { siblings: null })).toBe(null)
+    expect(µ(lis, { siblingsAll: null })).toBe(null)
+    expect(µ(document.getElementById('b'), { filter: '.on' })).toBe(null) // element, not a list
   })
 
   it('chains with other commands in the same call', () => {

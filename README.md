@@ -12,7 +12,8 @@ small, composable command vocabulary.
 
 That second line is the whole idea. Pass a plain value and µ writes it. Pass a
 **reactive source** and µ stays subscribed — the DOM tracks the source until it
-is re-bound or the element is gone.
+is re-bound. Only the helpers where writing again means "set again" bind
+(`text`, `html`, `value`, `css`, `attr`, `classes`).
 
 ---
 
@@ -55,7 +56,7 @@ price.set(12.50)                 // #price updates on its own
 |------------|---------------------------|----------|
 | mode.js    | `@microdom/mode`          | The grammar: select, read, write, traverse, bind. |
 | Mode Atom  | `@microdom/mode/atom`     | The unit of state: `atom`, `computed`, `effect`. Zero DOM. |
-| Mode List  | `@microdom/mode/list`     | Keyed list rendering with lifecycle — nodes keep their identity. |
+| Mode List  | `@microdom/mode/list`     | Keyed list rendering with lifecycle — nodes keep their identity and their state (focus, selection, media). |
 | Mode Data  | `@microdom/mode/data`     | Columnar store for high-frequency feeds; cells speak the atom protocol. |
 | Mode Move  | `@microdom/mode/move`     | Animation and movement, chained through the same `µ(...)` call. |
 
@@ -77,14 +78,14 @@ import µ from "@microdom/mode"
 **Browser — native ES module (CDN, pinned):**
 ```html
 <script type="module">
-  import µ from "https://cdn.jsdelivr.net/npm/@microdom/mode@2.0.0/dist/mode.esm.min.js"
+  import µ from "https://cdn.jsdelivr.net/npm/@microdom/mode@2/dist/mode.esm.min.js"
   µ("body", { /* ... */ })
 </script>
 ```
 
 **Browser — classic `<script>` (global `µ`):**
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@microdom/mode@2.0.0/dist/mode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@microdom/mode@2/dist/mode.min.js"></script>
 <script>
   const html = String.raw   // optional: editor highlighting for µ templates
   µ("body", { html: html`<p>hello</p>` })
@@ -94,6 +95,13 @@ import µ from "@microdom/mode"
 `html` is `String.raw` — a naming convenience so editors colorize your template
 strings. µ takes plain strings; the tag does not process escapes, so write real
 newlines.
+
+> **The window belongs to the first core on the page; ES-module importers always
+> get their own binding.** The classic builds write `µ`, `µatom` and `µdata` only
+> if they are absent — loading a second copy never replaces the page's core, its
+> bindings or its extensions. It does not merge the two copies' state (atoms,
+> registries and animation queues stay per copy): one core per page is still the
+> recommendation.
 
 ---
 
@@ -137,9 +145,17 @@ strings; `NaN` and `±Infinity` are ignored.
 
 ## Sets
 
-A selector between slashes (`'/li/'`, `['/i/', box]`), a NodeList or an array
-of elements is a set. Every write acts on the whole set; every read returns the
-first element's value.
+A selector between slashes (`'/li/'`, `['/i/', box]`), a NodeList, an
+HTMLCollection or an array of elements is a set. Every write acts on the whole
+set — animations included, each element in its own queue; every read returns the
+first element's value. Live collections are snapshotted at the call: what you
+selected is what you operate on. Any element counts — SVG, MathML, or one from
+another frame.
+
+**No result is `null`, always.** A read on an empty set, a traversal that matches
+nothing (`prev`, `next`, `first`, `last`, `filter`, `children`, `parents`, `find`…)
+or that does not apply to the target gives `null`, and the keys after it are
+skipped. A traversal that finds several elements gives an array.
 
 ```js
 µ(["/i/", box], { attr: { del: "aria-current" } })   // removed from every <i>
@@ -148,7 +164,9 @@ first element's value.
 ```
 
 Writes run on a snapshot, so a live list that shrinks while you write skips no
-node. `insert` takes one home: on a set, the first element receives the node —
+node. `attr` speaks the browser's idiom: `false` (or `undefined`) removes the
+attribute, `true` writes it empty — `µ(btn, { attr: { disabled: false } })`
+enables the button. `insert` takes one home: on a set, the first element receives the node —
 a node lives in one place; clone it yourself if you want copies.
 
 `insert` takes an HTML string or any DOM content: an element (SVG included), a
@@ -169,8 +187,24 @@ a major may remove or change documented behavior. Pin `@2` and you get every 2.x
 
 | Release | Compatibility note |
 |---|---|
+| 2.3.0 | Behavior changes (all fixes of what nobody meant), in short: see the table below. Nothing removed. |
 | 2.2.0 | `attr` explicit writes now iterate NodeLists (were first-element-only, against the documented contract); `insert` accepts Node/Array/NodeList/fragment (were silently ignored) and, on a set of targets, inserts into the first (was a TypeError). Nothing removed; single-element behavior unchanged. |
 | 2.1.0 | `µ.l` gains an optional 4th `options` argument; additive. |
+
+2.3.0 in one table:
+
+| Was | Now |
+|---|---|
+| `attr: { disabled: false }` wrote `"false"` (and disabled) | `false`/`undefined` remove, `true` writes `""` |
+| traversal results were NodeLists marked via a temporary attribute | arrays, no marks; `filter` on them works |
+| no result was `null`, `undefined`, `false` or an empty list, by helper | `null`, always; the following keys are skipped |
+| `find` on a set moved the matches out of the document | it collects them, nothing moves |
+| move on a set rejected or hung | every element animates; µ returns `Promise.all` |
+| a list render re-inserted every node | only moved nodes are touched |
+| a throwing subscriber stopped the others (and threw out of `set`) | it is isolated and re-thrown asynchronously |
+| SVG / MathML / cross-frame elements were silent no-ops | they are elements |
+| an atom on `insert`/`on`/`wrap` re-ran per emission | atoms bind only idempotent helpers |
+| a second classic core replaced `window.µ` | the first core keeps the window |
 
 Details in the [CHANGELOG](CHANGELOG.md).
 

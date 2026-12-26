@@ -12,7 +12,8 @@ export function atom(initial) {
   function set(next) {
     if (Object.is(v, next)) return
     v = next
-    subs.forEach(fn => fn(v))
+    // a throwing subscriber doesn't starve the others: its error is re-thrown asynchronously
+    subs.forEach(fn => { try { fn(v) } catch (e) { queueMicrotask(() => { throw e }) } })
   }
 
   function update(fn) { set(fn(v)) }
@@ -28,21 +29,16 @@ export function atom(initial) {
 }
 
 export function computed(getter, deps) {
-  const out = atom(getter())
+  const out = atom(getter())                       // the getter runs once at creation
   const off = deps.map(d => d.sub(() => out.set(getter()), false))
-  out.set(getter())
   out.dispose = () => off.forEach(f => f())
   return out
 }
 
 export function effect(fn, deps) {
   let cleanup = fn()
-  const off = deps.map(d => d.sub(() => {
-    if (typeof cleanup === 'function') cleanup()
-    cleanup = fn()
-  }, false))
-  return () => {
-    if (typeof cleanup === 'function') cleanup()
-    off.forEach(f => f())
-  }
+  // a cleanup runs at most once: it is dropped as soon as it is called
+  const clean = () => { const c = cleanup; cleanup = undefined; if (typeof c === 'function') c() }
+  const off = deps.map(d => d.sub(() => { clean(); cleanup = fn() }, false))
+  return () => { clean(); off.forEach(f => f()) }
 }

@@ -8,18 +8,21 @@
 import type { ModeMoveInstaller } from './mode.js';
 
 /**
- * The Mode Move extension installer. Assign to `µ._ext` to enable the animation
- * commands (`slideUp`, `fadeIn`, `animate`, …) on µ selections.
- *
- * When loaded as a classic `<script>` after mode.js it self-registers on
- * `window.µ._ext`. In module contexts, attach it explicitly.
+ * The Mode Move extension. The import is the installation: importing
+ * `@microdom/mode/move` (or loading move.min.js after mode.min.js) registers it
+ * on the page's core, composing with other extensions. Never assign `µ._ext`.
+ * An ES-module importer that holds its own core can call `register(µ)`.
+ * On a set, every element animates in its own queue (µ returns Promise.all).
  *
  * @example
- * import install from '@microdom/mode/move'
- * µ._ext = install
- * µ('#box', { slideUp: { t: 300 } })
+ * import µ from '@microdom/mode'
+ * import '@microdom/mode/move'
+ * µ('/.card/', { fadeOut: { t: 300 } })
  */
 declare const install: ModeMoveInstaller;
+
+/** Register Mode Move on a µ core, composing with any previous extension. */
+export function register(core: unknown): boolean;
 
 export default install;
 export { install };

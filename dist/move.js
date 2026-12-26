@@ -20,9 +20,9 @@ var _pauseFns = /* @__PURE__ */ new WeakMap();
 function _enqueue(el, fn) {
   if (!_queue.has(el)) _queue.set(el, []);
   const q = _queue.get(el);
-  return new Promise((resolve) => {
-    const entry = () => Promise.resolve(fn()).then(() => {
-      resolve();
+  return new Promise((resolve, reject) => {
+    const entry = () => new Promise((r) => r(fn())).then(resolve, reject).finally(() => {
+      if (q[0] !== entry) return;
       q.shift();
       if (q.length) q[0]();
     });
@@ -30,6 +30,14 @@ function _enqueue(el, fn) {
     if (q.length === 1) entry();
   });
 }
+var _fin = (p, resolve, reject) => {
+  try {
+    p?.fn?.();
+    resolve();
+  } catch (e) {
+    reject(e);
+  }
+};
 function _tween(el, props, duration, easingName) {
   return new Promise((resolve) => {
     const fn = _ease[easingName] || _ease.swing;
@@ -65,7 +73,7 @@ function _tween(el, props, duration, easingName) {
         cancelAnimationFrame(rafId);
         if (isPause) {
           const soFar = Math.min(elapsed + (performance.now() - (startTs ?? performance.now())), duration);
-          _pauseFns.set(el, () => run(soFar));
+          _pauseFns.set(el, Object.assign(() => run(soFar), { end: resolve }));
         } else {
           _pauseFns.delete(el);
           resolve();
@@ -96,10 +104,11 @@ function install(_el) {
     pos
   };
   function slideUp(p) {
-    return _enqueue(_el, () => new Promise((resolve) => {
+    return _enqueue(_el, () => new Promise((resolve, reject) => {
       const t = _t(p?.t);
       const el = _el;
-      el.setAttribute("data-mode-display", getComputedStyle(el).display);
+      const shown = getComputedStyle(el).display;
+      if (shown !== "none") el.setAttribute("data-mode-display", shown);
       el.style.boxSizing = "border-box";
       el.style.height = el.offsetHeight + "px";
       el.style.overflow = "hidden";
@@ -124,8 +133,7 @@ function install(_el) {
           "box-sizing"
         ].forEach((k) => el.style.removeProperty(k));
         el.style.display = "none";
-        p?.fn && p.fn();
-        resolve();
+        _fin(p, resolve, reject);
       };
       const id = setTimeout(done, t);
       _timers.set(el, id);
@@ -138,7 +146,7 @@ function install(_el) {
     }));
   }
   function slideDown(p) {
-    return _enqueue(_el, () => new Promise((resolve) => {
+    return _enqueue(_el, () => new Promise((resolve, reject) => {
       const t = _t(p?.t);
       const el = _el;
       const display = getComputedStyle(el).display !== "none" ? getComputedStyle(el).display : el.getAttribute("data-mode-display") || "block";
@@ -159,8 +167,7 @@ function install(_el) {
         _stops.delete(el);
         _timers.delete(el);
         ["height", "overflow", "transition", "box-sizing"].forEach((k) => el.style.removeProperty(k));
-        p?.fn && p.fn();
-        resolve();
+        _fin(p, resolve, reject);
       };
       const id = setTimeout(done, t);
       _timers.set(el, id);
@@ -176,7 +183,7 @@ function install(_el) {
     return getComputedStyle(_el).display === "none" ? slideDown(p) : slideUp(p);
   }
   function fadeOut(p) {
-    return _enqueue(_el, () => new Promise((resolve) => {
+    return _enqueue(_el, () => new Promise((resolve, reject) => {
       const t = _t(p?.t);
       const el = _el;
       el.style.transition = `opacity ${t}ms`;
@@ -187,8 +194,7 @@ function install(_el) {
         el.style.display = "none";
         el.style.removeProperty("opacity");
         el.style.removeProperty("transition");
-        p?.fn && p.fn();
-        resolve();
+        _fin(p, resolve, reject);
       };
       const id = setTimeout(done, t);
       _timers.set(el, id);
@@ -201,7 +207,7 @@ function install(_el) {
     }));
   }
   function fadeIn(p) {
-    return _enqueue(_el, () => new Promise((resolve) => {
+    return _enqueue(_el, () => new Promise((resolve, reject) => {
       const t = _t(p?.t);
       const el = _el;
       el.style.opacity = "0";
@@ -214,8 +220,7 @@ function install(_el) {
         _timers.delete(el);
         el.style.removeProperty("transition");
         el.style.removeProperty("opacity");
-        p?.fn && p.fn();
-        resolve();
+        _fin(p, resolve, reject);
       };
       const id = setTimeout(done, t);
       _timers.set(el, id);
@@ -262,7 +267,7 @@ function install(_el) {
   function animate(p) {
     return _enqueue(
       _el,
-      () => _tween(_el, p.props, _t(p?.t), p?.easing || "swing").then(() => p?.fn && p.fn())
+      () => _tween(_el, p.props, _t(p?.t), p?.easing || p?.e || "swing").then(() => p?.fn && p.fn())
     );
   }
   function stop(p) {
@@ -271,7 +276,12 @@ function install(_el) {
       cancel();
       _stops.delete(_el);
     }
-    if (p?.clear) _queue.set(_el, []);
+    const paused = _pauseFns.get(_el);
+    if (paused) {
+      _pauseFns.delete(_el);
+      paused.end?.();
+    }
+    if (p?.clear) _queue.get(_el)?.splice(0);
     p?.fn && p.fn();
   }
   function pause(p) {
@@ -292,10 +302,7 @@ function install(_el) {
   }
   function delay(p) {
     return _enqueue(_el, () => new Promise(
-      (resolve) => setTimeout(() => {
-        p?.fn && p.fn();
-        resolve();
-      }, _t(p?.t))
+      (resolve, reject) => setTimeout(() => _fin(p, resolve, reject), _t(p?.t))
     ));
   }
   function offset() {
@@ -314,7 +321,13 @@ function register(core) {
   const prev = core._ext;
   core._ext = (_el) => {
     const base = typeof prev === "function" ? prev(_el) : {};
-    return Object.assign(base, install(_el));
+    if (!NodeList.prototype.isPrototypeOf(_el) && !Array.isArray(_el)) return Object.assign(base, install(_el));
+    const per = [..._el].map(install);
+    for (const k in install()) base[k] = (p) => {
+      const r = per.map((m) => m[k](p));
+      return /^(offset|pos)$/.test(k) ? r[0] ?? null : r[0] && Promise.all(r);
+    };
+    return base;
   };
   return true;
 }

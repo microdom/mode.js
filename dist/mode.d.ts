@@ -9,11 +9,27 @@
 // Primitive types
 // ---------------------------------------------------------------------------
 
-/** Any value accepted as a DOM selector by µ */
-export type ModeSelector = string | HTMLElement | NodeList | HTMLElement[];
+/**
+ * Any value accepted as a target by µ. Any `Element` counts (HTML, SVG, MathML,
+ * elements from another frame). An `HTMLCollection` is snapshotted into an array
+ * at the call. `[selector, container]` scopes the query to `container`.
+ */
+export type ModeSelector =
+  | string | Element | NodeList | HTMLCollection | Element[]
+  | [string, string | Element];
 
-/** The value held internally by µ after selection / command execution */
-export type ModeTarget = HTMLElement | NodeList | HTMLElement[] | null;
+/** The value held as the working selection: one element, a set, or nothing (null). */
+export type ModeTarget = Element | NodeList | Element[] | null;
+
+/**
+ * What a µ call returns. By design it depends on the phrase: the working
+ * selection (`Element`, `NodeList`, `Element[]`, a `DocumentFragment` for
+ * multi-root markup), `null` when there is no result, a read's value
+ * (`string`, `boolean`, `string[]`, a dict), `{ top, left }` from `offset`/`pos`,
+ * or a `Promise` when the phrase animates. Typed `any` so reads need no cast.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type ModeResult = any;
 
 /** Generic DOM event handler */
 export type ModeEventHandler = (event: Event) => void;
@@ -39,12 +55,13 @@ export type ModeContent = Bindable<string | number | bigint>;
 // ---------------------------------------------------------------------------
 
 /**
- * Delegated listener: attaches `fn` to `tg` rather than to the current
- * selection. Useful for event delegation inside a container.
+ * A listener attached to another target `tg` (an element, a set, `window`,
+ * `document`) instead of the current selection. It is not delegation: no
+ * selector matching happens.
  */
 export interface ModeDelegatedListener {
   fn: ModeEventHandler;
-  tg: HTMLElement | NodeList | HTMLElement[];
+  tg: EventTarget | NodeList | Element[];
 }
 
 /**
@@ -85,30 +102,43 @@ export type ModeCSSCommand = {
 // ---------------------------------------------------------------------------
 
 /**
- * Keys map to `classList` method names; values are the class name(s) to act on.
+ * Keys map to `classList` methods; writes act on every element of a set.
+ * `has` and `list` read the first element (and end the phrase with the value).
  *
  * @example
  * µ('.el', { classes: { add: 'active', remove: ['foo', 'bar'] } })
+ * µ('.el', { classes: { replace: ['old', 'new'] } })
+ * µ('.el', { classes: { has: 'active' } })   // → boolean (null on an empty set)
  */
-export type ModeClassOperation = 'add' | 'remove' | 'toggle' | 'replace' | 'contains';
-export type ModeClassesCommand = Partial<Record<ModeClassOperation, string | string[]>>;
+export type ModeClassOperation = 'add' | 'remove' | 'toggle';
+export type ModeClassesCommand = Partial<Record<ModeClassOperation, string | string[]>> & {
+  /** Replace one class with another: `[oldName, newName]` */
+  replace?: [string, string];
+  /** Read: does the first element have this class? */
+  has?: string;
+  /** Read: the first element's classes */
+  list?: true;
+};
 
 // ---------------------------------------------------------------------------
 // `attr` command
 // ---------------------------------------------------------------------------
 
+/** An attribute value: `false` / `undefined` remove the attribute, `true` writes `""`. */
+export type ModeAttrValue = string | number | boolean | undefined;
+
 /**
- * Attribute manipulation. Keys are operations; values are attribute names /
- * values depending on the operation. On a set, writes (`set`, `del`, `tog`)
- * act on every element; reads (`get`, `has`, `list`) return the first's.
+ * Attribute manipulation, explicit form. On a set, writes (`set`, `del`, `tog`)
+ * act on every element; reads (`get`, `has`, `list`) return the first's (null on
+ * an empty set).
  *
  * @example
  * µ('input', { attr: { set: { placeholder: 'Type here…' } } })
  * µ('input', { attr: { del: 'disabled' } })
  */
-export interface ModeAttrCommand {
+export interface ModeAttrExplicit {
   /** Set one attribute (exactly one pair): `{ attrName: attrValue }` */
-  set?: Record<string, string>;
+  set?: Record<string, ModeAttrValue>;
   /** Get the value of an attribute by name */
   get?: string;
   /** Remove an attribute by name */
@@ -120,6 +150,16 @@ export interface ModeAttrCommand {
   /** List all attribute names on the element */
   list?: true;
 }
+
+/**
+ * `attr` takes the explicit form or the main form: `{ name: value }` (several at
+ * once; `false`/`undefined` remove, `true` writes `""`) and `{ name: null }` to read.
+ *
+ * @example
+ * µ('button', { attr: { disabled: false, title: 'Save' } })
+ * µ('#el', { attr: { id: null } })   // → the id
+ */
+export type ModeAttrCommand = ModeAttrExplicit | Record<string, ModeAttrValue | null>;
 
 // ---------------------------------------------------------------------------
 // Commands object (second argument to µ)
@@ -167,17 +207,18 @@ export interface ModeCommands {
   /**
    * Insert content into the selection. A node lives in one place: on a set,
    * the first element receives it (clone it yourself for copies).
-   * - HTML string → parsed and appended
+   * - HTML string → trimmed, parsed and appended (text before/after the markup: ignored)
    * - `Node` (element incl. SVG, text node, fragment) → appended
-   * - Array / NodeList of nodes → appended in order from a snapshot (nodes move)
+   * - Array / NodeList / HTMLCollection of nodes → appended in order from a snapshot (nodes move)
+   * Not bindable: an atom here does nothing (insert accumulates).
    */
-  insert?: string | Node | Node[] | NodeList;
+  insert?: string | Node | Node[] | NodeList | HTMLCollection;
 
-  /** Attach one or more event listeners to the selection */
+  /** Attach one or more event listeners to the selection. Not bindable. */
   on?: ModeOnConfig | ModeOnConfig[];
 
-  /** Iterate over each element in the selection */
-  each?: (element: HTMLElement) => void;
+  /** Iterate over each element: a set passes `(el, i, list)`, one element `(el)` */
+  each?: (element: Element, index?: number, list?: NodeList | Element[]) => void;
 
   /**
    * Replace the current selection with the return value of `fn`.
@@ -186,9 +227,10 @@ export interface ModeCommands {
   proceed?: (current: ModeTarget) => ModeTarget;
 
   /**
-   * Find a descendant within the current selection.
-   * - Plain selector → `querySelector` (first match per element)
-   * - `/selector/` syntax → `querySelectorAll` (all matches)
+   * Find descendants of the current selection. Nothing is moved.
+   * - Plain selector → `querySelector` (on a set: the first match per element, collected)
+   * - `/selector/` syntax → `querySelectorAll` (on a set: every match, collected)
+   * On a set the result is an array; no match is `null`.
    */
   find?: string;
 
@@ -204,52 +246,60 @@ export interface ModeCommands {
   /** Manipulate element attributes. An `Atom` keeps them updated. */
   attr?: ModeAttrCommand | Atom<ModeAttrCommand>;
 
+  // Traversal: the result becomes the selection for the following keys. A set
+  // result is an `Element[]`; no result (or the wrong target type) is `null`,
+  // and the remaining keys are skipped.
+
   /** Move selection to the previous sibling, optionally filtered by a selector */
-  prev?: string;
+  prev?: string | null;
 
   /** Move selection to the next sibling, optionally filtered by a selector */
-  next?: string;
+  next?: string | null;
 
-  /** Collect all ancestor elements up to (but not including) `document`, optionally filtered */
-  parents?: string;
+  /** Collect the ancestor elements (stops at the element tree: document, fragment, shadow root) */
+  parents?: string | null;
 
-  /** Collect direct child `HTMLElement` nodes, optionally filtered by a selector */
-  childs?: string;
+  /** Collect direct child elements, optionally filtered by a selector */
+  childs?: string | null;
 
-  /** Insert `element` immediately after the current (single) element */
-  after?: HTMLElement;
+  /** Insert `node` immediately after the current (single) element; the selection stays on the element */
+  after?: Node;
 
   /** Return filtered `children` of a single element */
-  children?: string;
+  children?: string | null;
 
   /**
    * From a NodeList / Array, select the last element.
    * Pass a selector string to get the last element that matches.
    */
-  last?: string;
+  last?: string | null;
 
   /**
    * From a NodeList / Array, select the first element.
    * Pass a selector string to get the first element that matches.
    */
-  first?: string;
+  first?: string | null;
 
   /** Get all siblings of the current element including itself, optionally filtered */
-  siblingsAll?: string;
+  siblingsAll?: string | null;
 
   /** Get all siblings of the current element excluding itself, optionally filtered */
-  siblings?: string;
+  siblings?: string | null;
 
   /** Filter a NodeList / Array to elements matching a selector */
   filter?: string;
 
-  /** Wrap the current element(s) in a (deep-cloned) copy of `element` */
-  wrap?: HTMLElement;
+  /** Wrap each element in its own SHALLOW clone of `element` (children of the wrapper are not copied; a fragment wraps nothing) */
+  wrap?: Element;
+
+  /** Mode List: render a keyed list into the first element of the selection (`null` does nothing) */
+  list?: import('./list.js').ListConfig<any> | null;
 
   // -------------------------------------------------------------------------
-  // Mode Move extension commands (available once `µ._ext` is installed — see
-  // the `move` entry point). All operate on the current selection; the
-  // element is supplied by µ's factory, so params never carry an `el`.
+  // Mode Move extension commands (available once `@microdom/mode/move` is
+  // imported or move.min.js is loaded: the import is the installation). On a
+  // set, every element animates in its own queue and µ returns Promise.all;
+  // `offset` / `pos` read the first element.
   // -------------------------------------------------------------------------
 
   /** Collapse height to zero, then hide. */
@@ -276,7 +326,7 @@ export interface ModeCommands {
   animate?: MoveAnimateParams;
   /** Cancel the running animation (optionally clearing the queue). */
   stop?: MoveStopParams;
-  /** Pause the running animation; resume continues from here. */
+  /** Pause the running tween (animate / fadeTo / show / hide); resume continues from here. Not for the fade and slide families. */
   pause?: MoveControlParams;
   /** Resume a paused animation. */
   resume?: MoveControlParams;
@@ -346,12 +396,14 @@ export interface MoveAnimateParams {
   props: Record<string, number | string>;
   t?: MoveDuration;
   easing?: MoveEasing;
+  /** Short alias of `easing` */
+  e?: MoveEasing;
   fn?: () => void;
 }
 
 /** Params for `stop`. */
 export interface MoveStopParams {
-  /** Also clear the queued animations. */
+  /** Also clear the queued animations (they never run). A paused tween is stopped too. */
   clear?: boolean;
   fn?: () => void;
 }
@@ -391,8 +443,11 @@ export interface ModeMoveMethods {
   pos(): ModeMoveOffset;
 }
 
-/** The Mode Move installer factory assigned to `µ._ext`. */
-export type ModeMoveInstaller = (el: HTMLElement) => ModeMoveMethods;
+/** The Mode Move installer factory (registered for you by the import). */
+export type ModeMoveInstaller = (el: Element) => ModeMoveMethods;
+
+/** An extension factory: called with the selection, returns helpers merged into the dispatch. */
+export type ModeExtension = (selection: ModeTarget) => Record<string, (p: unknown) => unknown>;
 
 // ---------------------------------------------------------------------------
 // Main function declaration
@@ -402,12 +457,15 @@ export type ModeMoveInstaller = (el: HTMLElement) => ModeMoveMethods;
  * µ — Mode.js DOM selection and manipulation.
  *
  * **Selector forms:**
- * - `'#id'` / `'.class'` / `'tag'` → `document.querySelector` → `HTMLElement | null`
+ * - `'#id'` / `'.class'` / `'tag'` → `document.querySelector` → `Element | null`
  * - `'/selector/'` (slash-wrapped) → `document.querySelectorAll` → `NodeList`
  * - `'<tag>…</tag>'` (angle-bracket-wrapped) → creates and returns a new element
- * - `HTMLElement` / `NodeList` / `HTMLElement[]` → returned as-is
- * - `[selector, contextEl]` → `querySelector` scoped to `contextEl`
+ *   (SVG markup needs its `<svg>`: `µ('<svg><circle/></svg>')`)
+ * - `Element` / `NodeList` / `Element[]` → returned as-is; `HTMLCollection` → snapshotted to an array
+ * - `[selector, container]` → the query scoped to `container`
  * - `null` → returns `null`
+ *
+ * Newlines in a selector are spaces (a multi-line descendant selector keeps its meaning).
  *
  * **Commands (second argument):**
  * When a `ModeCommands` object is provided, all listed operations are executed
@@ -426,7 +484,7 @@ export type ModeMoveInstaller = (el: HTMLElement) => ModeMoveMethods;
  * // NodeList via slash syntax
  * µ('/li/', { each: (el) => console.log(el.textContent) })
  */
-declare function µ(selector: ModeSelector | null, commands?: ModeCommands): ModeTarget;
+declare function µ(selector: ModeSelector | null, commands?: ModeCommands): ModeResult;
 
 // ---------------------------------------------------------------------------
 // Static methods on µ
@@ -471,7 +529,7 @@ declare namespace µ {
    * @example
    * µ.d(µ.e('refresh'), containerEl)
    */
-  function d(event: Event | CustomEvent, element?: HTMLElement | Document | EventTarget): void;
+  function d(event: Event | CustomEvent, element?: EventTarget | null): boolean | null;
 
   /**
    * Call `preventDefault()` + `stopPropagation()` on the event, then return
@@ -482,7 +540,7 @@ declare namespace µ {
    *   const target = µ.t(e, '.card')  // returns closest .card ancestor
    * })
    */
-  function t(event: Event, selector?: string): HTMLElement;
+  function t(event: Event, selector?: string): ModeResult;
 
   /**
    * Convert an object or array-like value.
@@ -511,6 +569,7 @@ declare namespace µ {
    * - GET requests: `data` is serialized as query-string parameters
    * - POST/PUT/PATCH: `data` is sent as JSON (or raw FormData)
    * - Automatically parses JSON responses
+   * - Always settles: timeout, abort and network errors reject
    *
    * @example
    * const { response } = await µ.ax({ url: '/api/items', method: 'GET' })
@@ -526,25 +585,30 @@ declare namespace µ {
   function ax<T = unknown>(options: ModeAjaxOptions): Promise<ModeAjaxResponse<T>>;
 
   /**
-   * Extension hook. An installer factory assigned here is called by µ on every
-   * invocation with the resolved element; its returned methods are merged into
-   * the command dispatch table. The Mode Move suite registers itself here.
+   * Extension hook (internal). Extensions compose here by wrapping the previous
+   * factory — import them, never assign: `µ._ext = …` would drop the others.
    *
    * @example
-   * import install from '@microdom/mode/move'
-   * µ._ext = install
+   * import µ from '@microdom/mode'
+   * import '@microdom/mode/move'      // the import is the installation
    * µ('#box', { slideUp: { t: 300 } })
    */
-  let _ext: ModeMoveInstaller | undefined;
+  let _ext: ModeExtension | undefined;
 }
 
 // ---------------------------------------------------------------------------
 // Global augmentation (window.µ)
 // ---------------------------------------------------------------------------
 
+// The window belongs to the first core on the page: the classic builds write
+// these globals only if absent. ES-module importers always get their own binding.
 declare global {
   interface Window {
     µ: typeof µ;
+    /** Classic atom.min.js */
+    µatom?: typeof import('./atom.js');
+    /** Classic data.min.js */
+    µdata?: typeof import('./data.js');
   }
 }
 

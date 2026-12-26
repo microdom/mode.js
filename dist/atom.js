@@ -12,7 +12,15 @@ function atom(initial) {
   function set(next) {
     if (Object.is(v, next)) return;
     v = next;
-    subs.forEach((fn) => fn(v));
+    subs.forEach((fn) => {
+      try {
+        fn(v);
+      } catch (e) {
+        queueMicrotask(() => {
+          throw e;
+        });
+      }
+    });
   }
   function update(fn) {
     set(fn(v));
@@ -28,18 +36,22 @@ function atom(initial) {
 function computed(getter, deps) {
   const out = atom(getter());
   const off = deps.map((d) => d.sub(() => out.set(getter()), false));
-  out.set(getter());
   out.dispose = () => off.forEach((f) => f());
   return out;
 }
 function effect(fn, deps) {
   let cleanup = fn();
+  const clean = () => {
+    const c = cleanup;
+    cleanup = void 0;
+    if (typeof c === "function") c();
+  };
   const off = deps.map((d) => d.sub(() => {
-    if (typeof cleanup === "function") cleanup();
+    clean();
     cleanup = fn();
   }, false));
   return () => {
-    if (typeof cleanup === "function") cleanup();
+    clean();
     off.forEach((f) => f());
   };
 }

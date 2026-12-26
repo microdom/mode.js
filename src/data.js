@@ -17,6 +17,11 @@ class DataStore {
 
     _k(id) { return String(id) }
 
+    // a throwing subscriber doesn't starve the others: re-thrown asynchronously
+    _emit(k, changes) {
+        this.subscriptions.get(k)?.forEach(cb => { try { cb(changes) } catch (e) { queueMicrotask(() => { throw e }) } })
+    }
+
     // per-row subscription: cb receives only the fields that changed
     subscribe(id, callback) {
         const k = this._k(id)
@@ -25,7 +30,8 @@ class DataStore {
         return () => this.subscriptions.get(k)?.delete(callback)
     }
 
-    // user fields: the feed wins — keep local fields out of the payload, or re-inject them
+    // user fields: the feed wins — the next update overwrites a patch, even an
+    // identical resend (the payload hash is reset). Keep local fields out of the payload.
     patch(id, changes) {
         const k = this._k(id)
         const rowIndex = this.idMap.get(k)
@@ -41,16 +47,15 @@ class DataStore {
         }
         if (Object.keys(updatedFields).length > 0) {
             this.rowHashes.set(k, JSON.stringify(row))
-            const subs = this.subscriptions.get(k)
-            if (subs) subs.forEach(cb => cb(updatedFields))
+            this._lastHash = ''
+            this._emit(k, updatedFields)
         }
     }
 
     // update engine (API/socket payload)
     update(data) {
-        const currentHash = JSON.stringify(data.values)
-        if (currentHash === this._lastHash) return          // Level 1: nothing changed
-        this._lastHash = currentHash
+        const currentHash = JSON.stringify([data.fields, data.values])
+        if (currentHash === this._lastHash) return          // Level 1: nothing changed (schema included)
 
         const idI = data.fields.indexOf(this.pk)
         if (idI === -1) return
@@ -62,8 +67,8 @@ class DataStore {
         const oldByKey = new Map()
         if (prevIdI !== -1) this.values.forEach(r => oldByKey.set(this._k(r[prevIdI]), r))
 
-        this.fields = data.fields
-        this.values = data.values
+        this.fields = [...data.fields]
+        this.values = data.values.map(r => r.slice())       // our own rows: feeds that mutate in place still diff
         this.idMap.clear()
         const seen = new Set()
 
@@ -81,17 +86,24 @@ class DataStore {
                     const oldV = oldRow ? oldRow[prevColIdx.get(name)] : undefined
                     if (newRow[fIdx] !== oldV) changedFields[name] = newRow[fIdx]
                 })
-                if (Object.keys(changedFields).length > 0) {
-                    const subs = this.subscriptions.get(k)
-                    if (subs) subs.forEach(cb => cb(changedFields))
-                }
+                // fields the feed stopped sending notify null
+                if (oldRow) prevFields.forEach(n => { if (n !== this.pk && !this.fields.includes(n)) changedFields[n] = null })
+                if (Object.keys(changedFields).length > 0) this._emit(k, changedFields)
             }
         })
+        // cells of dropped fields are pruned
+        for (const [ck, c] of this._cells) if (!this.fields.includes(c._f)) { c._off(); this._cells.delete(ck) }
 
-        // Rows the feed stopped sending: gone, no ghosts
+        // Rows the feed stopped sending: gone, no ghosts — they notify null, then their
+        // subscriptions and cells are pruned
         for (const k of [...this.rowHashes.keys()]) {
-            if (!seen.has(k)) { this.rowHashes.delete(k) }
+            if (seen.has(k)) continue
+            this.rowHashes.delete(k)
+            this._emit(k, Object.fromEntries(prevFields.filter(n => n !== this.pk).map(n => [n, null])))
+            this.subscriptions.delete(k)
+            for (const ck of this._cells.keys()) if (ck.startsWith(k + '\0')) this._cells.delete(ck)
         }
+        this._lastHash = currentHash                        // only once every subscriber was told
     }
 
     getValue(id, fieldName) {
@@ -102,15 +114,16 @@ class DataStore {
 
     // atom-protocol bridge; cached — the same (id, field) returns the same cell object
     cell(id, fieldName) {
-        const k = this._k(id) + ' ' + fieldName
+        const k = this._k(id) + '\0' + fieldName
         let c = this._cells.get(k)
         if (c) return c
         const store = this
         const subs = new Set()
-        store.subscribe(id, changes => {
+        const off = store.subscribe(id, changes => {
             if (fieldName in changes) subs.forEach(fn => fn(changes[fieldName]))
         })
         c = {
+            _f: fieldName, _off: off,
             get: () => store.getValue(id, fieldName),
             sub: (fn, runNow = true) => {
                 subs.add(fn)

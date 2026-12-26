@@ -4,39 +4,43 @@
  */
 
 function isArr(e) { return Array.isArray(e) }
-function isEl(e) { return e instanceof HTMLElement /* || e.nodeType  */ }
-function isList(e) { return NodeList.prototype.isPrototypeOf(e) }
+// realm-free type checks: SVG, MathML and elements from another frame are elements too
+const tag = e => Object.prototype.toString.call(e)
+function isEl(e) { return e?.nodeType === 1 }
+function isList(e) { return tag(e) === '[object NodeList]' }
+function isColl(e) { return tag(e) === '[object HTMLCollection]' }
 function isStr(e) { return typeof e === 'string' || e instanceof String }
 function isHtml(e) { return e[0] === "<" && e[e.length - 1] === ">" }
 // Atom protocol: any object exposing .get() and .sub() is a reactive source.
 function isAtom(e) { return !!e && typeof e.get === 'function' && typeof e.sub === 'function' }
+// only helpers where re-running means "set again" can be bound to an atom
+const BINDABLE = ['text', 'html', 'value', 'css', 'attr', 'classes', 'clss']
 // element -> { helper: unsubscribe } — re-binding a key releases the old subscription
 const _µregs = new WeakMap()
 function µ(el, fns) {
-    const tr = (s) => s.replace(/^\s\s*/, '').replace(/\s\s*$/, '').replace(/(\r\n|\n|\r)/gm, "").replace(/>\s+</g, '><')
+    const tr = (s) => s.replace(/^\s\s*/, '').replace(/\s\s*$/, '').replace(/[\r\n]+/g, ' ').replace(/>\s+</g, '><')
     const arr =  ( b , n=null) => n? n=='array'? Array.from(b) : Object[n](b) : Object.entries(b)
-    function el_(s) {
-        s.forEach(e => e.setAttribute(`_modekey`, "1"))
-        _el = getEl(`/[_modekey]/`)
-        _el.forEach(e => e.removeAttribute(`_modekey`))
-    }
+    const isSet = e => isList(e) || isArr(e)
+    const set = () => isSet(_el) ? [..._el] : [_el]
+    const one = () => isSet(_el) ? _el[0] : _el
+    // a selection helper's result: an array, or null when nothing matched
+    const pick = a => { _el = a.length ? a : null }
     let _el = el !== null ? getEl(el) : el
     // merge extension methods (µ._ext factory) into the dispatch table
     const ext = typeof µ._ext === 'function' ? µ._ext(_el) : {}
-    const __ = {
+    const __ = Object.assign(Object.create(null), {
         html, text, value,
         insert, on, each, proceed, find,
         css, classes, clss, attr,
         prev, next, parents, childs, after, children,
         last, first, siblingsAll, siblings, filter, wrap,
-        ...ext
-    }
+    }, ext)
     if (!!fns) {
         const pending = []
         for (let [fn, p] of Object.entries(fns)) {
             fn = fn.replace(/_/g, '')
             if (_el && typeof __[fn] === 'function') {
-                if (isAtom(p)) { bindAtom(fn, p); continue } // reactive source → granular binding
+                if (isAtom(p) && BINDABLE.includes(fn)) { bindAtom(fn, p); continue } // reactive source → granular binding
                 if (p === 'get') p = null
                 const result = __[fn](p)
                 if (result !== undefined) {
@@ -48,7 +52,7 @@ function µ(el, fns) {
         if (pending.length) return pending.length === 1 ? pending[0] : Promise.all(pending)
     }
     function bindAtom(fn, a) {
-        const els = (isList(_el) || isArr(_el) ? [..._el] : [_el]).filter(e => e && typeof e === 'object')
+        const els = set().filter(e => e && typeof e === 'object')
         if (!els.length) return
         const released = new Set()
         for (const el of els) {
@@ -68,13 +72,14 @@ function µ(el, fns) {
     }
     // value 2-way: atom → control and control → atom (input/change).
     function bindValue(a) {
-        const els = isList(_el) || isArr(_el) ? [..._el] : [_el]
+        const els = set()
         const isCheck = el => el.type === 'checkbox' || el.type === 'radio'
         const off = a.sub(v => els.forEach(el => {
             if (isCheck(el)) { const b = !!v; if (el.checked !== b) el.checked = b }
             else { const s = v == null ? '' : String(v); if (el.value !== s) el.value = s }
         }))
-        const onIn = e => a.set(isCheck(e.target) ? e.target.checked : e.target.value)
+        // a read-only source (no set) is one-way
+        const onIn = e => a.set?.(isCheck(e.target) ? e.target.checked : e.target.value)
         els.forEach(el => { el.addEventListener('input', onIn); el.addEventListener('change', onIn) })
         return () => {
             off()
@@ -85,6 +90,8 @@ function µ(el, fns) {
         const sel = (s, c) => s.at(0) == '/' && s.at(-1) == '/' ? c.querySelectorAll(s.replace(/^\/|\/$/g, '')) : c.querySelector(s)
         if (isEl(e) || isList(e)) {
             return e
+        } else if (isColl(e)) {
+            return [...e] // live collections are snapshotted at the call
         } else if (isArr(e)) {
             let s, c
             if (isStr(e[1])) {
@@ -117,31 +124,28 @@ function µ(el, fns) {
         return p
     }
     function html(p) {
-        const first = isList(_el) || isArr(_el) ? _el[0] : _el
-        if (p === null) return first?.innerHTML ?? null
+        if (p === null) return one()?.innerHTML ?? null
         p = numStr(p)
         if (!isStr(p)) return
-        isList(_el) || isArr(_el) ? _el.forEach(el => el.innerHTML = p) : _el.innerHTML = p
+        set().forEach(el => el.innerHTML = p)
     }
     function text(p) {
-        const first = isList(_el) || isArr(_el) ? _el[0] : _el
-        if (p === null) return first?.textContent ?? null
+        if (p === null) return one()?.textContent ?? null
         p = numStr(p)
         if (!isStr(p)) return
-        isList(_el) || isArr(_el) ? _el.forEach(el => el.textContent = p) : _el.textContent = p
+        set().forEach(el => el.textContent = p)
     }
     // value: .value setter/getter (checkbox/radio → .checked with a boolean).
     function value(p) {
-        const first = isList(_el) || isArr(_el) ? _el[0] : _el
+        const first = one()
         if (p === null) return (first?.type === 'checkbox' || first?.type === 'radio') ? first.checked : first?.value ?? null
         if (typeof p === 'boolean') {
-            const ap = el => { if (el.type === 'checkbox' || el.type === 'radio') el.checked = p }
-            isList(_el) || isArr(_el) ? _el.forEach(ap) : ap(_el)
+            set().forEach(el => { if (el.type === 'checkbox' || el.type === 'radio') el.checked = p })
             return
         }
         p = numStr(p)
         if (!isStr(p)) return
-        isList(_el) || isArr(_el) ? _el.forEach(el => el.value = p) : _el.value = p
+        set().forEach(el => el.value = p)
     }
     function parseHTML(p) {
         const t = document.createElement('template')
@@ -151,21 +155,18 @@ function µ(el, fns) {
     }
     function insert(p) {
         // a node lives in one place: on a set, the first element receives it
-        const h = isList(_el) || isArr(_el) ? _el[0] : _el
+        const h = one()
         if (!h) return
         // any DOM content: string, Node (element incl. SVG, text, fragment), or a list of nodes
-        if (isStr(p)) { if (isHtml(p)) h.append(parseHTML(p)) }
-        else if (isArr(p) || isList(p)) h.append(...[...p]) // snapshot: nodes move, live lists shrink
-        else if (p instanceof Node) h.appendChild(p)
+        if (isStr(p)) { p = p.trim(); if (isHtml(p)) h.append(parseHTML(p)) }
+        else if (isSet(p) || isColl(p)) h.append(...[...p]) // snapshot: nodes move, live lists shrink
+        else if (p?.nodeType) h.appendChild(p)
     }
     function on(p) {
         const add = (e, fn, el = null) => {
             el = !!el ? el : _el
-            isList(el) || isArr(el) ? el.forEach(l => l.addEventListener(e, fn, false)) :
+            isSet(el) ? el.forEach(l => l.addEventListener(e, fn, false)) :
                 el.addEventListener(e, fn, false)
-        }
-        const ctm = (c, t, fn) => {
-            _el.addEventListener(e, fn, false)
         }
         const on = (o) => {
             if (o.e)
@@ -178,154 +179,120 @@ function µ(el, fns) {
     }
 
     function each(p) {
-        isList(_el) || isArr(_el) ? _el.forEach(p) : p(_el)
+        isSet(_el) ? _el.forEach(p) : p(_el)
     }
     function proceed(p) {
         _el = p(_el)
     }
+    // find never moves anything: matches are collected into an array
     function find(p) {
-        const xel = (s, c) => s.at(0) == '/' && s.at(-1) == '/' ? c.querySelectorAll(s.replace(/^\/|\/$/g, '')) : c.querySelector(s)
-        let n, found = document.createElement('div')
-        isList(_el) || isArr(_el) ? _el.forEach(el => {
-            n = xel(p, el)
-            if (n != null) found.append(n)
-        }) : _el = getEl([p, _el])
-        if (found.childNodes.length > 0) _el = found.childNodes
+        if (!isSet(_el)) return void (_el = getEl([p, _el]))
+        const all = p.at(0) == '/' && p.at(-1) == '/', s = all ? p.slice(1, -1) : p, found = []
+        _el.forEach(el => all ? found.push(...el.querySelectorAll(s)) : found.push(el.querySelector(s) || []))
+        pick(found.flat())
     }
     function css(p) {
-        const add = (s, v) => {
-            isList(_el) || isArr(_el) ? _el.forEach(el => el.style[s] = v) : _el.style[s] = v
-        }
-        Object.keys(p).map((k) => add(k, p[k]))
+        for (const [k, v] of Object.entries(p ?? {})) set().forEach(el => el.style[k] = v)
     }
     function classes(p) {
-        const first = isList(_el) || isArr(_el) ? _el[0] : _el
-        if (p === null) return [...first.classList]
+        const first = one()
+        if (p === null) return first ? [...first.classList] : null
         for (const [k, v] of Object.entries(p)) {
-            if (k === 'has')  return first.classList.contains(v)
-            if (k === 'list') return [...first.classList]
-            const apply = el => isArr(v) ? v.forEach(i => el.classList[k](i)) : el.classList[k](v)
-            isList(_el) || isArr(_el) ? _el.forEach(apply) : apply(_el)
+            if (k === 'has')  return first?.classList.contains(v) ?? null
+            if (k === 'list') return first ? [...first.classList] : null
+            const apply = k === 'replace' ? el => el.classList.replace(v[0], v[1])
+                : el => isArr(v) ? v.forEach(i => el.classList[k](i)) : el.classList[k](v)
+            set().forEach(apply)
         }
     }
     function clss(p) { return classes(p) }
     function attr(p) {
         // writes iterate a snapshot of the set (live lists don't skip nodes); reads use the first
-        const W = isList(_el) || isArr(_el) ? [..._el] : [_el]
+        const W = set()
         const first = W[0]
         const explicit = ['set','get','del','has','tog','list']
+        // the browser idiom for booleans: false/undefined remove, true writes ""
+        const put = (e, k, v) => v === false || v === undefined ? e.removeAttribute(k) : e.setAttribute(k, v === true ? '' : v)
         const bin = (s, v) => {
             switch (s) {
-                case 'set':  W.forEach(e => e.setAttribute(arr(v)[0][0], arr(v)[0][1])); break
-                case 'get':  return first.getAttribute(v)
+                case 'set':  W.forEach(e => put(e, arr(v)[0][0], arr(v)[0][1])); break
+                case 'get':  return first?.getAttribute(v) ?? null
                 case 'del':  W.forEach(e => e.removeAttribute(v)); break
-                case 'has':  return first.hasAttribute(v)
+                case 'has':  return first?.hasAttribute(v) ?? null
                 case 'tog':  W.forEach(e => e.toggleAttribute(v)); break // each by its own state
-                case 'list': return first.getAttributeNames()
+                case 'list': return first?.getAttributeNames() ?? null
             }
         }
         const reads = {}
         let hasRead = false
-        for (const [k, v] of Object.entries(p)) {
+        for (const [k, v] of Object.entries(p ?? {})) {
             if (explicit.includes(k)) {
                 const result = bin(k, v)
                 if (result !== undefined) return result
             } else if (v === null) {
-                reads[k] = first.getAttribute(k); hasRead = true
+                reads[k] = first?.getAttribute(k) ?? null; hasRead = true
             } else {
-                isList(_el) || isArr(_el) ? _el.forEach(el => el.setAttribute(k, v)) : _el.setAttribute(k, v)
+                W.forEach(el => put(el, k, v))
             }
         }
         if (hasRead) return Object.keys(reads).length === 1 ? Object.values(reads)[0] : reads
     }
+    // traversal: no result is null, always — the following keys are skipped
     function prev(p) {
-        if (isList(_el)) return false
-        if (p) {
-            let prev = _el.previousElementSibling
-            while (prev && !prev.matches(p)) prev = prev.previousElementSibling
-            _el = prev
-        } else {
-            _el = _el.previousElementSibling
-        }
+        let n = isEl(_el) ? _el.previousElementSibling : null
+        while (p && n && !n.matches(p)) n = n.previousElementSibling
+        _el = n
     }
     function next(p) {
-        if (isList(_el)) return false
-        if (p) {
-            let next = _el.nextElementSibling
-            while (next && !next.matches(p)) next = next.nextElementSibling
-            _el = next;
-        } else {
-            _el = _el.nextElementSibling
-        }
+        let n = isEl(_el) ? _el.nextElementSibling : null
+        while (p && n && !n.matches(p)) n = n.nextElementSibling
+        _el = n
     }
 
     function parents(p) {
-        if (!isEl(_el)) return false
         const parents = []
-        let el = _el
-        while ((el = el.parentNode) && el !== document) {
+        let el = isEl(_el) ? _el : null
+        while ((el = el?.parentNode) && el.nodeType === 1) {
             if (!p || el.matches(p)) parents.push(el)
         }
-        _el = parents
+        pick(parents)
     }
 
     function childs(p) {
-        if (!isEl(_el)) return false
-        let el = []
-        for (const e of _el.childNodes) {
-            if (isEl(e) && (!p || e.matches(p))) el.push(e)
-        }
-        el_(el)
+        pick(isEl(_el) ? [..._el.childNodes].filter(e => isEl(e) && (!p || e.matches(p))) : [])
     }
     function after(p) {
         if (!isEl(_el)) return false
         _el.parentNode.insertBefore(p, _el.nextSibling);
     }
     function children(p) {
-        if (!isEl(_el)) return false
-        const el = [..._el.children].filter((child) => p ? child.matches(p) : child)
-        el_(el)
+        pick(isEl(_el) ? [..._el.children].filter(c => !p || c.matches(p)) : [])
     }
 
     function last(p) {
-        if (!isList(_el) && !isArr(_el)) return null
-        let child
-        if (isStr(p)) _el.forEach(e => { if (e.matches(p)) child = e })
-        else _el.forEach(e => child = e)
-        _el = child
+        const a = isSet(_el) ? [..._el].filter(e => !isStr(p) || e.matches(p)) : []
+        _el = a.at(-1) ?? null
     }
-
-   function first(p) {
-        if (!isList(_el) && !isArr(_el)) return null;
-
-        if (!isStr(p)) return (_el = _el[0] ?? null);
-
-        for (const el of _el) {
-            if (el.matches(p)) return (_el = el);
-        }
-        return (_el = null);
+    function first(p) {
+        _el = (isSet(_el) ? [..._el].find(e => !isStr(p) || e.matches(p)) : null) ?? null
     }
     function siblingsAll(p) {
-        if (!isEl(_el)) return false
-        const el = [..._el.parentNode.children].filter((child) => p ? child.matches(p) : child)
-        el_(el)
+        pick(isEl(_el) ? [..._el.parentNode.children].filter(c => !p || c.matches(p)) : [])
     }
     function siblings(p) {
-        if (!isEl(_el)) return false
-        const el = [..._el.parentNode.children].filter((child) => p ? child.matches(p) && child !== _el : child !== _el)
-        el_(el)
+        pick(isEl(_el) ? [..._el.parentNode.children].filter(c => c !== _el && (!p || c.matches(p))) : [])
     }
     function filter(p) {
-        if (!isList(_el) || !p) return false
-        const el = [..._el].filter((item) => item.matches(p))
-        el_(el)
+        pick(isSet(_el) && p ? [..._el].filter(e => e.matches(p)) : [])
     }
+    // the wrapper is cloned shallow, once per element; a fragment can't wrap anything
     function wrap(p) {
-        const add = (e, w) => {
-            e.parentElement.insertBefore(w, e)
+        if (!p?.nodeType || p.nodeType === 11) return
+        set().forEach(e => {
+            const w = p.cloneNode()
+            e.parentNode.insertBefore(w, e)
             w.appendChild(e)
-        }
-        (isList(_el) || isArr(_el)) ? _el.forEach(e => add(e, p.cloneNode())) : add(_el, p.cloneNode())
+        })
     }
     return isArr(_el) && _el.length === 0 ? null : _el
 }
@@ -376,7 +343,8 @@ function µ(el, fns) {
       }
     };
 
-    xhr.onerror = () => {
+    // timeout, abort and network errors all settle the promise
+    xhr.onerror = xhr.ontimeout = xhr.onabort = () => {
       reject({ error: xhr.statusText, status: xhr.status, xhr });
     };
 
@@ -394,8 +362,10 @@ function µ(el, fns) {
 // µ is the only global; html is a named export (String.raw for tagged-template
 // highlighting — µ itself takes plain strings).
 const html = String.raw
+// The window belongs to the first core on the page: never overwrite someone
+// else's µ. ES-module importers always get their own binding.
 if (typeof window !== 'undefined') {
-window.µ = µ
+window.µ ??= µ
 }
 
 export default µ

@@ -1,5 +1,91 @@
 # Changelog
 
+## 2.3.0
+
+The sand sweep: one minor that fixes everything a full audit of the core found
+(about 600 probes in a real browser), so that silence can follow. Nothing is removed.
+Every behavior change below fixes something nobody meant; all are in the README's
+compatibility table.
+
+**The window belongs to the first core.** The classic builds write `window.µ`,
+`µatom` and `µdata` only if they are absent (`??=`), and ES-module importers always
+get their own binding. Before, a page with the classic core in its layout and a tool
+importing the ESM core got its `µ` replaced by the module's copy — with a version
+mismatch, the layout's code died silently. This does **not** merge two copies' state
+(atoms, registries and animation queues stay per copy): one core per page is still the
+recommendation.
+
+**Behavior changes**
+- `attr` speaks the browser's idiom: `false` and `undefined` remove the attribute,
+  `true` writes it empty. `attr: { disabled: false }` used to write `disabled="false"` —
+  which disables. `null` still reads.
+- **No result is `null`, always.** Reads on an empty set, traversal with no match or on
+  the wrong target type (`prev`, `next`, `first`, `last`, `filter`, `children`, `childs`,
+  `siblings`, `siblingsAll`, `parents`), and `find` with no match on a set give `null`;
+  the keys after it are skipped. Before: `null`, `undefined`, `false` or an empty
+  NodeList depending on the helper, and reads on an empty set threw.
+- Traversal returns an **array** (it was a NodeList built by marking nodes with a
+  temporary attribute and re-querying the whole document): no marks in anyone's DOM,
+  works in detached trees, shadow roots and `<template>` content, and `filter` on the
+  result works. `first`/`last` no longer end the phrase when they match.
+- **Move iterates sets**: each element animates in its own queue and µ returns
+  `Promise.all`; `offset`/`pos` read the first element. Before, an animation on a set
+  rejected or never settled. The queue is per element, always.
+- **List renders with a keyed minimal move**: a node already in place is not touched, so
+  focus, selection, media, iframes and transitions survive a render (before, every
+  render re-inserted every node).
+- **Subscribers are isolated** (atom and DataStore): a throwing subscriber no longer
+  starves the others; its error is re-thrown asynchronously instead of out of `set()`.
+- **Any `Element` is an element**: SVG, MathML and elements from another frame stop
+  being silent no-ops everywhere in µ.
+- **Atoms bind only idempotent helpers** (`text`, `html`, `value`, `css`, `attr`,
+  `classes`). An atom passed to `insert`, `on` or `wrap` is a usage error: it does
+  nothing (it used to re-run, and accumulate, on every emission).
+- **DataStore is honest**: the feed wins (an identical resend overwrites a `patch`);
+  rows are copied on ingest (feeds that mutate their payload in place notify; `patch`
+  never writes into the caller's array); removed rows and fields notify `null` to their
+  subscribers and cells, which are then pruned.
+- An `HTMLCollection` is a set (target or `insert` content), snapshotted at the call.
+
+**Fixes against the documented contract**
+- `find` on a set collected matches by appending them to a scratch element — which
+  removed them from the document; `/sel/` on a set produced `"[object NodeList]"` text
+  nodes. It now collects into an array and moves nothing.
+- `insert` trims an HTML string before deciding it is HTML (template-literal markup with
+  surrounding whitespace was silently ignored).
+- `stop({ clear: true })` empties the real queue instead of forking a second one; a
+  paused tween can be stopped, and it settles (`resume` no longer resurrects it).
+- The move queue always advances: a throw in an animation or in its `fn` rejects that
+  entry's promise and the next entry runs (it used to wedge the element for good).
+- `classes.replace` works (`replace: ['old', 'new']`).
+- `null` / `'get'` on `attr`, `css` and `list` no longer throw.
+- `slideUp` twice stays reversible (it stored `display: none`).
+- `wrap` with a fragment wrapper leaves the element in place (it vanished); the wrapper
+  is cloned shallow, as the types now say.
+- A newline in a selector is a space: a multi-line descendant selector keeps its meaning.
+- Dispatch keys never reach `Object.prototype` (`valueOf`, `constructor`… ran inherited
+  members and returned internals).
+- `parents` stops at the element tree (it threw inside shadow roots and fragments).
+- Easing accepts `easing` and its alias `e`.
+- `value` bound to a read-only source (no `set`) is one-way instead of throwing.
+- List: a failing first render leaves no live subscription; `key` runs once per item.
+- `µ.ax` always settles: timeout and abort reject like a network error.
+- DataStore: the payload hash covers `fields` (a schema change with equal values was
+  dropped); cell cache keys no longer collide.
+- `computed` evaluates its getter once at creation; an `effect` cleanup runs at most once.
+- Types: `ModeResult` (reads need no cast), the main `attr` form, `classes` `has`/`list`/
+  `replace`, the `[selector, container]` tuple, `list` as a command, `µ.d`/`µ.t` returns,
+  `window.µatom`/`µdata`; no more `µ._ext = install` advice (the import is the
+  installation; it composes).
+
+Not in this release: re-entrant `atom.set` ordering, a `signal` option to release a
+binding, and `pause` for the fade/slide families (documented as tween-only).
+
+Sizes (gzip -9), 2.2.0 → 2.3.0: `mode.esm.min.js` 7,762 → 7,400 B min, 3,078 → 3,112 B gz;
+`mode.min.js` 7,728 → 7,366 B, 3,055 → 3,091 B gz; `move.min.js` 5,397 → 5,744 B,
+1,764 → 1,979 B gz; `list.min.js` 1,456 → 1,568 B, 809 → 882 B gz; `data.min.js`
+2,461 → 2,567 B, 1,143 → 1,175 B gz; `atom.min.js` 1,113 → 832 B, 630 → 542 B gz.
+
 ## 2.2.0
 
 Two fixes, released together (the 2.1.1 tag was never published to npm).

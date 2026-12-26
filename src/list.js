@@ -19,10 +19,11 @@ function mountList(host, cfg) {
   function render(arr) {
     const next = arr || []
     const seen = new Set()
+    const keys = next.map((item, i) => cfg.key(item, i))   // key runs once per item per render
 
     for (let i = 0; i < next.length; i++) {
       const item = next[i]
-      const k = cfg.key(item, i)
+      const k = keys[i]
       seen.add(k)
       let inst = pool.get(k)
       if (!inst) {
@@ -42,14 +43,20 @@ function mountList(host, cfg) {
       pool.delete(k)
     }
 
-    const frag = document.createDocumentFragment()
-    for (let i = 0; i < next.length; i++) frag.appendChild(pool.get(cfg.key(next[i], i)).el)
-    host.replaceChildren(frag)
+    // keyed minimal move: a node already in place is never touched, so focus,
+    // selection, media, iframes and transitions survive a render
+    const want = keys.map(k => pool.get(k).el)
+    const keep = new Set(want)
+    for (const n of [...host.childNodes]) if (!keep.has(n)) n.remove()
+    let cur = host.firstChild
+    for (const n of want) n === cur ? cur = cur.nextSibling : host.insertBefore(n, cur)
 
     if (cfg.empty) cfg.empty(host, next)
   }
 
-  const off = cfg.source.sub(render)
+  // subscribe silently, then render: a failing first render leaves no live subscription
+  const off = cfg.source.sub(render, false)
+  try { render(cfg.source.get()) } catch (e) { off(); throw e }
 
   return () => {
     off()
@@ -69,7 +76,7 @@ function register(core) {
     const base = typeof prev === 'function' ? prev(_el) : {}
     base.list = (cfg) => {
       const host = isList(_el) || Array.isArray(_el) ? _el[0] : _el
-      if (!host) return
+      if (!host || !cfg) return
       const rec = _regs.get(host) || {}
       rec.list?.()                   // re-bind on the same host: release the previous one
       rec.list = mountList(host, cfg)

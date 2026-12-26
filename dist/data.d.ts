@@ -25,9 +25,9 @@ export declare class DataStore {
   constructor(pk?: string);
   /** Per-row subscription; the callback receives only the changed fields. */
   subscribe(id: string | number, callback: (changes: Record<string, unknown>) => void): () => void;
-  /** Local write; granular and immediate. */
+  /** Local write; granular and immediate. The feed wins: the next update overwrites it, even an identical resend. */
   patch(id: string | number, changes: Record<string, unknown>): void;
-  /** Ingest a columnar payload (API/socket). */
+  /** Ingest a columnar payload (API/socket). Rows are copied (a feed may mutate and resend). Removed rows and fields notify `null`; their cells are pruned. */
   update(data: ColumnarPayload): void;
   /** Current value of a field, or null if absent. */
   getValue(id: string | number, field: string): unknown;
