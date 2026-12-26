@@ -1,6 +1,6 @@
 {
   "name": "@microdom/mode",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Mode.js (µ) — the MicroDOM reactive micro-library. Canonical package.",
   "type": "module",
   "exports": {
@@ -39,9 +39,9 @@
   ],
   "scripts": {
     "build:mode": "esbuild src/mode.js --bundle --format=esm --outfile=dist/mode.js --legal-comments=inline && esbuild src/mode.js --bundle --format=esm --minify --outfile=dist/mode.esm.min.js --legal-comments=inline && esbuild src/mode.js --bundle --format=iife --minify --outfile=dist/mode.min.js --legal-comments=inline",
-    "build:atom": "esbuild src/atom.js --bundle --format=esm --outfile=dist/atom.js --legal-comments=inline && esbuild src/atom.js --bundle --format=esm --minify --outfile=dist/atom.esm.min.js --legal-comments=inline && esbuild src/atom.js --bundle --format=iife --global-name=µatom --minify --outfile=dist/atom.min.js --legal-comments=inline",
+    "build:atom": "esbuild src/atom.js --bundle --format=esm --outfile=dist/atom.js --legal-comments=inline && esbuild src/atom.js --bundle --format=esm --minify --outfile=dist/atom.esm.min.js --legal-comments=inline && esbuild scripts/global-atom.js --bundle --format=iife --minify --outfile=dist/atom.min.js --legal-comments=inline",
     "build:list": "esbuild src/list.js --bundle --format=esm --outfile=dist/list.js --legal-comments=inline && esbuild src/list.js --bundle --format=esm --minify --outfile=dist/list.esm.min.js --legal-comments=inline && esbuild src/list.js --bundle --format=iife --minify --outfile=dist/list.min.js --legal-comments=inline",
-    "build:data": "esbuild src/data.js --bundle --format=esm --outfile=dist/data.js --legal-comments=inline && esbuild src/data.js --bundle --format=esm --minify --outfile=dist/data.esm.min.js --legal-comments=inline && esbuild src/data.js --bundle --format=iife --global-name=µdata --minify --outfile=dist/data.min.js --legal-comments=inline",
+    "build:data": "esbuild src/data.js --bundle --format=esm --outfile=dist/data.js --legal-comments=inline && esbuild src/data.js --bundle --format=esm --minify --outfile=dist/data.esm.min.js --legal-comments=inline && esbuild scripts/global-data.js --bundle --format=iife --minify --outfile=dist/data.min.js --legal-comments=inline",
     "build:move": "esbuild src/move.js --bundle --format=esm --outfile=dist/move.js --legal-comments=inline && esbuild src/move.js --bundle --format=esm --minify --outfile=dist/move.esm.min.js --legal-comments=inline && esbuild src/move.js --bundle --format=iife --minify --outfile=dist/move.min.js --legal-comments=inline",
     "build": "npm run build:mode && npm run build:atom && npm run build:list && npm run build:data && npm run build:move",
     "prepublishOnly": "npm run build",
