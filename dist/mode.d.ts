@@ -124,7 +124,13 @@ export type ModeClassesCommand = Partial<Record<ModeClassOperation, string | str
 // `attr` command
 // ---------------------------------------------------------------------------
 
-/** An attribute value: `false` / `undefined` remove the attribute, `true` writes `""`. */
+/**
+ * An attribute value. `undefined` removes the attribute; `false` removes it too,
+ * except on `aria-*` / `data-*` names, where it writes `"false"`; `true` writes
+ * `"true"`; anything else is written as a string. In the main form `null` reads;
+ * in `set` and in a bound dict `null` removes. Enumerated attributes outside
+ * `aria-*`/`data-*` (`draggable`, `spellcheck`…): `false` removes — pass `"false"`.
+ */
 export type ModeAttrValue = string | number | boolean | undefined;
 
 /**
@@ -403,7 +409,7 @@ export interface MoveAnimateParams {
 
 /** Params for `stop`. */
 export interface MoveStopParams {
-  /** Also clear the queued animations (they never run). A paused tween is stopped too. */
+  /** Also drop the queued entries: they never run and their promises resolve. A paused tween or a running delay is stopped too. */
   clear?: boolean;
   fn?: () => void;
 }
@@ -594,17 +600,26 @@ declare namespace µ {
    * µ('#box', { slideUp: { t: 300 } })
    */
   let _ext: ModeExtension | undefined;
+
+  /**
+   * The core's version (`package.json`'s, stamped at build time). The API for
+   * "which Mode is this"; `µ.l.length === 4` is an auditor's trick, not a contract.
+   */
+  const version: string;
 }
 
 // ---------------------------------------------------------------------------
 // Global augmentation (window.µ)
 // ---------------------------------------------------------------------------
 
-// The window belongs to the first core on the page: the classic builds write
-// these globals only if absent. ES-module importers always get their own binding.
+// The window belongs to the first core on the page; the family's home is the
+// reserved handle µdom. The builds write these globals only if absent.
+// ES-module importers always get their own binding.
 declare global {
   interface Window {
     µ: typeof µ;
+    /** The family's reserved handle: the first core on the page. Extensions register here first. */
+    µdom?: typeof µ;
     /** Classic atom.min.js */
     µatom?: typeof import('./atom.js');
     /** Classic data.min.js */

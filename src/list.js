@@ -86,6 +86,6 @@ function register(core) {
   }
   return true
 }
-register(typeof window !== 'undefined' ? window.µ : undefined)
+register(typeof window !== 'undefined' ? window.µdom ?? window.µ : undefined) // the family's home first
 
 export { mountList as list, register }

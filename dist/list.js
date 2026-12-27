@@ -75,7 +75,7 @@ function register(core) {
   };
   return true;
 }
-register(typeof window !== "undefined" ? window.\u00B5 : void 0);
+register(typeof window !== "undefined" ? window.\u00B5dom ?? window.\u00B5 : void 0);
 export {
   mountList as list,
   register

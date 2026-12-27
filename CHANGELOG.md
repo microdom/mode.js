@@ -7,18 +7,32 @@ The sand sweep: one minor that fixes everything a full audit of the core found
 Every behavior change below fixes something nobody meant; all are in the README's
 compatibility table.
 
-**The window belongs to the first core.** The classic builds write `window.µ`,
-`µatom` and `µdata` only if they are absent (`??=`), and ES-module importers always
-get their own binding. Before, a page with the classic core in its layout and a tool
+**The window belongs to the first core; the family's home is the reserved handle
+`µdom`.** The builds write `window.µ`, `µdom`, `µatom` and `µdata` only if they are
+absent (`??=`), and ES-module importers always get their own binding. Mode List and
+Mode Move register on `window.µdom` first, then `window.µ`: on a page whose `µ`
+belongs to another library they install on the core and leave the other library
+alone. A pre-existing non-Mode `window.µdom` is not overwritten (the family loader
+handles that case: microtools ≥ 1.0.1). Before, a page with the classic core in its layout and a tool
 importing the ESM core got its `µ` replaced by the module's copy — with a version
 mismatch, the layout's code died silently. This does **not** merge two copies' state
 (atoms, registries and animation queues stay per copy): one core per page is still the
 recommendation.
 
 **Behavior changes**
-- `attr` speaks the browser's idiom: `false` and `undefined` remove the attribute,
-  `true` writes it empty. `attr: { disabled: false }` used to write `disabled="false"` —
-  which disables. `null` still reads.
+- `attr` booleans: `undefined` removes the attribute; `false` removes it too, except on
+  `aria-*`/`data-*` names, where it writes `"false"` (`aria-expanded: false` stays
+  expressible); `true` writes `"true"` (as before). `attr: { disabled: false }` used to
+  write `disabled="false"` — which disables. `null` still reads in the main form; in the
+  explicit `set` form and in a dict bound to an atom it removes (it wrote `"null"`, or
+  left the old value).
+- **`µ.version`**: the core says which Mode it is (stamped from `package.json` at build).
+  `µ.l.length === 4` stays an auditor's trick, not a contract.
+- `stop({ clear: true })` drops the queued entries: they never run and **their promises
+  resolve**. A running `delay` is stopped too (its timer kept running and its `fn`
+  fired). Move on an empty set (`µ('/.none/', …)`) resolves at once (it threw or hung).
+- `each` iterates a snapshot: a callback that removes nodes from a live target
+  (`childNodes`) skips none.
 - **No result is `null`, always.** Reads on an empty set, traversal with no match or on
   the wrong target type (`prev`, `next`, `first`, `last`, `filter`, `children`, `childs`,
   `siblings`, `siblingsAll`, `parents`), and `find` with no match on a set give `null`;
@@ -81,9 +95,9 @@ recommendation.
 Not in this release: re-entrant `atom.set` ordering, a `signal` option to release a
 binding, and `pause` for the fade/slide families (documented as tween-only).
 
-Sizes (gzip -9), 2.2.0 → 2.3.0: `mode.esm.min.js` 7,762 → 7,400 B min, 3,078 → 3,112 B gz;
-`mode.min.js` 7,728 → 7,366 B, 3,055 → 3,091 B gz; `move.min.js` 5,397 → 5,744 B,
-1,764 → 1,979 B gz; `list.min.js` 1,456 → 1,568 B, 809 → 882 B gz; `data.min.js`
+Sizes (gzip -9), 2.2.0 → 2.3.0: `mode.esm.min.js` 7,762 → 7,522 B min, 3,078 → 3,181 B gz;
+`mode.min.js` 7,728 → 7,488 B, 3,055 → 3,159 B gz; `move.min.js` 5,397 → 5,858 B,
+1,764 → 2,012 B gz; `list.min.js` 1,456 → 1,586 B, 809 → 887 B gz; `data.min.js`
 2,461 → 2,567 B, 1,143 → 1,175 B gz; `atom.min.js` 1,113 → 832 B, 630 → 542 B gz.
 
 ## 2.2.0

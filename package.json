@@ -38,7 +38,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build:mode": "esbuild src/mode.js --bundle --format=esm --outfile=dist/mode.js --legal-comments=inline && esbuild src/mode.js --bundle --format=esm --minify --outfile=dist/mode.esm.min.js --legal-comments=inline && esbuild src/mode.js --bundle --format=iife --minify --outfile=dist/mode.min.js --legal-comments=inline",
+    "build:mode": "node scripts/stamp-version.mjs && esbuild src/mode.js --bundle --format=esm --outfile=dist/mode.js --legal-comments=inline && esbuild src/mode.js --bundle --format=esm --minify --outfile=dist/mode.esm.min.js --legal-comments=inline && esbuild src/mode.js --bundle --format=iife --minify --outfile=dist/mode.min.js --legal-comments=inline",
     "build:atom": "esbuild src/atom.js --bundle --format=esm --outfile=dist/atom.js --legal-comments=inline && esbuild src/atom.js --bundle --format=esm --minify --outfile=dist/atom.esm.min.js --legal-comments=inline && esbuild scripts/global-atom.js --bundle --format=iife --minify --outfile=dist/atom.min.js --legal-comments=inline",
     "build:list": "esbuild src/list.js --bundle --format=esm --outfile=dist/list.js --legal-comments=inline && esbuild src/list.js --bundle --format=esm --minify --outfile=dist/list.esm.min.js --legal-comments=inline && esbuild src/list.js --bundle --format=iife --minify --outfile=dist/list.min.js --legal-comments=inline",
     "build:data": "esbuild src/data.js --bundle --format=esm --outfile=dist/data.js --legal-comments=inline && esbuild src/data.js --bundle --format=esm --minify --outfile=dist/data.esm.min.js --legal-comments=inline && esbuild scripts/global-data.js --bundle --format=iife --minify --outfile=dist/data.min.js --legal-comments=inline",

@@ -10,7 +10,8 @@ import type { ModeMoveInstaller } from './mode.js';
 /**
  * The Mode Move extension. The import is the installation: importing
  * `@microdom/mode/move` (or loading move.min.js after mode.min.js) registers it
- * on the page's core, composing with other extensions. Never assign `µ._ext`.
+ * on the page's core — `window.µdom`, then `window.µ` — composing with other
+ * extensions. Never assign `µ._ext`.
  * An ES-module importer that holds its own core can call `register(µ)`.
  * On a set, every element animates in its own queue (µ returns Promise.all).
  *

@@ -1,3 +1,6 @@
+// src/version.js
+var version = "2.3.0";
+
 // src/mode.js
 /*!
  * Mode.js — mode.js family · MIT
@@ -97,6 +100,10 @@ function \u00B5(el, fns) {
     const off = fn === "value" ? bindValue(a) : a.sub((v) => {
       if (fn === "text" || fn === "html") return __[fn](String(v ?? ""));
       if (v == null) return;
+      if (fn === "attr") {
+        v = { ...v };
+        for (const k in v) v[k] ??= void 0;
+      }
       __[fn](v);
     });
     for (const el2 of els) {
@@ -217,7 +224,7 @@ function \u00B5(el, fns) {
     isArr(p) ? p.forEach((e) => on2(e)) : on2(p);
   }
   function each(p) {
-    isSet(_el) ? _el.forEach(p) : p(_el);
+    set().forEach(p);
   }
   function proceed(p) {
     _el = p(_el);
@@ -248,12 +255,13 @@ function \u00B5(el, fns) {
     const W = set();
     const first2 = W[0];
     const explicit = ["set", "get", "del", "has", "tog", "list"];
-    const put = (e, k, v) => v === false || v === void 0 ? e.removeAttribute(k) : e.setAttribute(k, v === true ? "" : v);
+    const put = (e, k, v) => v === void 0 || v === false && !/^(aria|data)-/.test(k) ? e.removeAttribute(k) : e.setAttribute(k, v);
     const bin = (s, v) => {
       switch (s) {
         case "set":
-          W.forEach((e) => put(e, arr(v)[0][0], arr(v)[0][1]));
+          W.forEach((e) => put(e, arr(v)[0][0], arr(v)[0][1] ?? void 0));
           break;
+        // no read here: null removes
         case "get":
           return first2?.getAttribute(v) ?? null;
         case "del":
@@ -338,6 +346,7 @@ function \u00B5(el, fns) {
   }
   return isArr(_el) && _el.length === 0 ? null : _el;
 }
+\u00B5.version = version;
 \u00B5.e = (e, d = null, b = true) => b ? new CustomEvent(e, { detail: d, bubbles: b }) : new Event(e);
 \u00B5.l = (n, e, fn, o) => n.addEventListener(e, fn, o);
 \u00B5.d = (e, n = null) => n ? n.dispatchEvent(e) : null;
@@ -395,6 +404,7 @@ function \u00B5(el, fns) {
 var html = String.raw;
 if (typeof window !== "undefined") {
   window.\u00B5 ??= \u00B5;
+  window.\u00B5dom ??= \u00B5;
 }
 var mode_default = \u00B5;
 export {

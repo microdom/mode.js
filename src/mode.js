@@ -2,6 +2,7 @@
  * Mode.js — mode.js family · MIT
  * (c) 2025 Silvio Corigliano · https://microdom.dev/mode-js
  */
+import { version } from './version.js'
 
 function isArr(e) { return Array.isArray(e) }
 // realm-free type checks: SVG, MathML and elements from another frame are elements too
@@ -62,6 +63,7 @@ function µ(el, fns) {
         const off = fn === 'value' ? bindValue(a) : a.sub(v => {
             if (fn === 'text' || fn === 'html') return __[fn](String(v ?? ''))
             if (v == null) return // dict helpers (css/attr/clss…): null is not a valid command
+            if (fn === 'attr') { v = { ...v }; for (const k in v) v[k] ??= undefined } // a bind can't read: null removes
             __[fn](v)
         })
         for (const el of els) {
@@ -179,7 +181,7 @@ function µ(el, fns) {
     }
 
     function each(p) {
-        isSet(_el) ? _el.forEach(p) : p(_el)
+        set().forEach(p) // a snapshot: a callback that mutates a live list skips nothing
     }
     function proceed(p) {
         _el = p(_el)
@@ -211,11 +213,12 @@ function µ(el, fns) {
         const W = set()
         const first = W[0]
         const explicit = ['set','get','del','has','tog','list']
-        // the browser idiom for booleans: false/undefined remove, true writes ""
-        const put = (e, k, v) => v === false || v === undefined ? e.removeAttribute(k) : e.setAttribute(k, v === true ? '' : v)
+        // undefined removes; false removes too, except aria-*/data-* where "false" is a value;
+        // anything else is written as a string (true → "true")
+        const put = (e, k, v) => v === undefined || v === false && !/^(aria|data)-/.test(k) ? e.removeAttribute(k) : e.setAttribute(k, v)
         const bin = (s, v) => {
             switch (s) {
-                case 'set':  W.forEach(e => put(e, arr(v)[0][0], arr(v)[0][1])); break
+                case 'set':  W.forEach(e => put(e, arr(v)[0][0], arr(v)[0][1] ?? undefined)); break // no read here: null removes
                 case 'get':  return first?.getAttribute(v) ?? null
                 case 'del':  W.forEach(e => e.removeAttribute(v)); break
                 case 'has':  return first?.hasAttribute(v) ?? null
@@ -297,6 +300,7 @@ function µ(el, fns) {
     return isArr(_el) && _el.length === 0 ? null : _el
 }
 //////// HELPERS
+µ.version = version
 µ.e = ( e , d=null , b = !0 )=> b? new CustomEvent( e, { detail: d, bubbles: b }):new Event(e)
 µ.l = ( n , e , fn, o ) => n.addEventListener(e, fn, o)
 µ.d =  ( e, n=null  )=> n ? n.dispatchEvent(e) : null
@@ -363,9 +367,11 @@ function µ(el, fns) {
 // highlighting — µ itself takes plain strings).
 const html = String.raw
 // The window belongs to the first core on the page: never overwrite someone
-// else's µ. ES-module importers always get their own binding.
+// else's µ. The family's home is the reserved handle µdom. ES-module importers
+// always get their own binding.
 if (typeof window !== 'undefined') {
 window.µ ??= µ
+window.µdom ??= µ
 }
 
 export default µ

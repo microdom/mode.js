@@ -33,6 +33,7 @@ function _enqueue(el, fn) {
                 q.shift()
                 if (q.length) q[0]()
             })
+        entry.r = resolve                                          // stop({clear}) settles a dropped entry
         q.push(entry)
         if (q.length === 1) entry()
     })
@@ -287,7 +288,7 @@ function install(_el) {
         if (cancel) { cancel(); _stops.delete(_el) }
         const paused = _pauseFns.get(_el)                  // a paused tween is stopped too, and settles
         if (paused) { _pauseFns.delete(_el); paused.end?.() }
-        if (p?.clear) _queue.get(_el)?.splice(0)          // empty the real queue, don't fork it
+        if (p?.clear) _queue.get(_el)?.splice(0).forEach(e => e.r()) // empty the real queue; dropped promises resolve
         p?.fn && p.fn()
     }
 
@@ -304,9 +305,10 @@ function install(_el) {
     }
 
     function delay(p) {
-        return _enqueue(_el, () => new Promise((resolve, reject) =>
-            setTimeout(() => _fin(p, resolve, reject), _t(p?.t))
-        ))
+        return _enqueue(_el, () => new Promise((resolve, reject) => {
+            const id = setTimeout(() => { _stops.delete(_el); _fin(p, resolve, reject) }, _t(p?.t))
+            _stops.set(_el, () => { clearTimeout(id); resolve() })   // stop ends a delay; its fn never runs
+        }))
     }
 
     function offset() {
@@ -333,13 +335,13 @@ function register(core) {
         const per = [..._el].map(install)
         for (const k in install()) base[k] = p => {
             const r = per.map(m => m[k](p))
-            return /^(offset|pos)$/.test(k) ? r[0] ?? null : r[0] && Promise.all(r)
+            return /^(offset|pos)$/.test(k) ? r[0] ?? null : !per.length || r[0] ? Promise.all(r) : r[0] // an empty set resolves at once
         }
         return base
     }
     return true
 }
-register(typeof window !== 'undefined' ? window.µ : undefined)
+register(typeof window !== 'undefined' ? window.µdom ?? window.µ : undefined) // the family's home first
 
 export default install
 export { install, register }

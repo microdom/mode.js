@@ -251,7 +251,7 @@ describe('C-1 / D5 — SVG, MathML and other realms are elements (the SVG column
   })
 })
 
-describe('C-2 / D4 — attr speaks the browser idiom for booleans', () => {
+describe('C-2 / D4 — attr booleans (rule as amended by the 2.3.0 addendum)', () => {
   let b
   beforeEach(() => { b = mk('<button disabled data-x="1"></button>').firstChild })
   it('false removes the attribute (disabled:false enables)', () => {
@@ -259,12 +259,12 @@ describe('C-2 / D4 — attr speaks the browser idiom for booleans', () => {
     expect(b.disabled).toBe(false); expect(b.hasAttribute('disabled')).toBe(false)
   })
   it('undefined removes', () => { µ(b, { attr: { 'data-x': undefined } }); expect(b.hasAttribute('data-x')).toBe(false) })
-  it('true writes the empty string', () => {
-    µ(b, { attr: { hidden: true } }); expect(b.getAttribute('hidden')).toBe('')
+  it('true writes "true" (present: hidden/disabled still apply)', () => {
+    µ(b, { attr: { hidden: true } }); expect(b.getAttribute('hidden')).toBe('true'); expect(b.hidden).toBe(true)
   })
   it('explicit set follows the same idiom', () => {
     µ(b, { attr: { set: { disabled: false } } }); expect(b.hasAttribute('disabled')).toBe(false)
-    µ(b, { attr: { set: { hidden: true } } }); expect(b.getAttribute('hidden')).toBe('')
+    µ(b, { attr: { set: { hidden: true } } }); expect(b.getAttribute('hidden')).toBe('true')
   })
   it('null still reads (the documented read form)', () => {
     expect(µ(b, { attr: { 'data-x': null } })).toBe('1')
@@ -311,7 +311,7 @@ describe('A — the window belongs to the first core', () => {
   const read = f => readFileSync(`dist/${f}`, 'utf8')     // vitest runs from the package root
   const load = f => (0, eval)(read(f))
   let saved
-  beforeEach(() => { saved = { µ: window.µ, µatom: window.µatom, µdata: window.µdata }; delete window.µ; delete window.µatom; delete window.µdata })
+  beforeEach(() => { saved = { µ: window.µ, µdom: window.µdom, µatom: window.µatom, µdata: window.µdata }; for (const k in saved) delete window[k] })
   afterEach(() => { Object.assign(window, saved) })
 
   it('virgin page: the classic core installs µ, atom and data install theirs', () => {

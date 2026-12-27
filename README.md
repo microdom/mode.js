@@ -96,12 +96,19 @@ import µ from "@microdom/mode"
 strings. µ takes plain strings; the tag does not process escapes, so write real
 newlines.
 
-> **The window belongs to the first core on the page; ES-module importers always
-> get their own binding.** The classic builds write `µ`, `µatom` and `µdata` only
-> if they are absent — loading a second copy never replaces the page's core, its
-> bindings or its extensions. It does not merge the two copies' state (atoms,
-> registries and animation queues stay per copy): one core per page is still the
-> recommendation.
+> **The window belongs to the first core on the page; the family's home is the
+> reserved handle `µdom`. ES-module importers always get their own binding.** The
+> builds write `µ`, `µdom`, `µatom` and `µdata` only if they are absent — loading a
+> second copy never replaces the page's core, its bindings or its extensions, and a
+> page whose `window.µ` belongs to another library keeps it: the core is still at
+> `µdom`, and Mode List and Mode Move register there first. A pre-existing
+> `window.µdom` that is not Mode is not overwritten either; that case is the family
+> loader's to handle (microtools ≥ 1.0.1), not the core's. Two copies never merge
+> state (atoms, registries and animation queues stay per copy): one core per page is
+> still the recommendation.
+>
+> `µ.version` says which Mode this is (`"2.3.0"`).
+
 
 ---
 
@@ -164,9 +171,21 @@ skipped. A traversal that finds several elements gives an array.
 ```
 
 Writes run on a snapshot, so a live list that shrinks while you write skips no
-node. `attr` speaks the browser's idiom: `false` (or `undefined`) removes the
-attribute, `true` writes it empty — `µ(btn, { attr: { disabled: false } })`
-enables the button. `insert` takes one home: on a set, the first element receives the node —
+node. `attr` values:
+
+| value | does |
+|---|---|
+| `null` | reads (the main form's read sentinel) |
+| `undefined` | removes |
+| `false` | removes — except on `aria-*` / `data-*`, where it writes `"false"` |
+| `true` | writes `"true"` |
+| anything else | is written as a string |
+
+`µ(btn, { attr: { disabled: false } })` enables the button;
+`{ 'aria-expanded': false }` writes `"false"`. In the explicit `set` form and in a
+dict bound to an atom, `null` removes (nothing can read there). Enumerated attributes
+outside `aria-*`/`data-*` (`draggable`, `spellcheck`, `translate`, `contenteditable`):
+`false` removes them — pass the string `"false"` if you need it. `insert` takes one home: on a set, the first element receives the node —
 a node lives in one place; clone it yourself if you want copies.
 
 `insert` takes an HTML string or any DOM content: an element (SVG included), a
@@ -188,6 +207,7 @@ a major may remove or change documented behavior. Pin `@2` and you get every 2.x
 | Release | Compatibility note |
 |---|---|
 | 2.3.0 | Behavior changes (all fixes of what nobody meant), in short: see the table below. Nothing removed. |
+| 2.3.0 + microtools 1.0.0 | microtools 1.0.0 works with core 2.3.0 unless the page already defines a non-Mode `window.µ`; in that case the tool does not start and prints nothing (before 2.3.0 the same page broke the other library instead). Upgrade the tool to ≥1.0.1. |
 | 2.2.0 | `attr` explicit writes now iterate NodeLists (were first-element-only, against the documented contract); `insert` accepts Node/Array/NodeList/fragment (were silently ignored) and, on a set of targets, inserts into the first (was a TypeError). Nothing removed; single-element behavior unchanged. |
 | 2.1.0 | `µ.l` gains an optional 4th `options` argument; additive. |
 
@@ -195,7 +215,7 @@ a major may remove or change documented behavior. Pin `@2` and you get every 2.x
 
 | Was | Now |
 |---|---|
-| `attr: { disabled: false }` wrote `"false"` (and disabled) | `false`/`undefined` remove, `true` writes `""` |
+| `attr: { disabled: false }` wrote `"false"` (and disabled) | `false`/`undefined` remove (except `aria-*`/`data-*`: `"false"`), `true` writes `"true"` |
 | traversal results were NodeLists marked via a temporary attribute | arrays, no marks; `filter` on them works |
 | no result was `null`, `undefined`, `false` or an empty list, by helper | `null`, always; the following keys are skipped |
 | `find` on a set moved the matches out of the document | it collects them, nothing moves |
@@ -204,7 +224,10 @@ a major may remove or change documented behavior. Pin `@2` and you get every 2.x
 | a throwing subscriber stopped the others (and threw out of `set`) | it is isolated and re-thrown asynchronously |
 | SVG / MathML / cross-frame elements were silent no-ops | they are elements |
 | an atom on `insert`/`on`/`wrap` re-ran per emission | atoms bind only idempotent helpers |
-| a second classic core replaced `window.µ` | the first core keeps the window |
+| a second classic core replaced `window.µ` | the first core keeps the window; the family's home is `µdom` |
+| no way to ask which Mode is loaded | `µ.version` |
+| `stop({ clear })` dropped entries that kept running (a forked queue) | dropped entries never run; their promises resolve |
+| move on an empty set threw or never settled | it resolves at once |
 
 Details in the [CHANGELOG](CHANGELOG.md).
 
