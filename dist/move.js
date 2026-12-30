@@ -329,7 +329,7 @@ function register(core) {
   const prev = core._ext;
   core._ext = (_el) => {
     const base = typeof prev === "function" ? prev(_el) : {};
-    if (!NodeList.prototype.isPrototypeOf(_el) && !Array.isArray(_el)) return Object.assign(base, install(_el));
+    if (Object.prototype.toString.call(_el) !== "[object NodeList]" && !Array.isArray(_el)) return Object.assign(base, install(_el));
     const per = [..._el].map(install);
     for (const k in install()) base[k] = (p) => {
       const r = per.map((m) => m[k](p));
@@ -339,7 +339,8 @@ function register(core) {
   };
   return true;
 }
-register(typeof window !== "undefined" ? window.\u00B5dom ?? window.\u00B5 : void 0);
+var isCore = (c) => typeof c === "function" && !!(c.l && c.e && c.d);
+register(typeof window !== "undefined" ? [window.\u00B5dom, window.\u00B5].find(isCore) : void 0);
 var move_default = install;
 export {
   move_default as default,

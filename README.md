@@ -94,7 +94,8 @@ import µ from "@microdom/mode"
 
 `html` is `String.raw` — a naming convenience so editors colorize your template
 strings. µ takes plain strings; the tag does not process escapes, so write real
-newlines.
+newlines. **`html` escapes nothing**: for markup that carries data, use `htms`
+(see [HTML with data](#html-with-data-htms)).
 
 > **The window belongs to the first core on the page; the family's home is the
 > reserved handle `µdom`. ES-module importers always get their own binding.** The
@@ -199,6 +200,74 @@ const kids = [...panel.childNodes]
 
 ---
 
+## HTML with data: `htms`
+
+A string that starts with `<` is HTML to µ — `µ('<li>…</li>')`, `html`, `insert`,
+`before`, `after`. That stays. When the markup carries data, build it with
+`htms` (since 2.4.0): the literal parts stay HTML, every interpolation is
+escaped.
+
+```js
+import µ, { htms } from '@microdom/mode'    // classic builds: µ.htms
+
+const items = ['Ana', 'Luis & Co', '<img src=x onerror=alert(1)>']
+µ('#list', { html: htms`<ul>${items.map(i => htms`<li>${i}</li>`)}</ul>` })
+// <ul><li>Ana</li><li>Luis &#38; Co</li><li>&#60;img …&#62;</li></ul>
+```
+
+A nested `htms` is not escaped again, an array is joined with nothing,
+`null`/`undefined` give an empty string and `0` gives `"0"`. With `text:` you
+need no tag at all: text is never parsed (and `text: htms`…`` shows the entities
+as they are).
+
+**What `htms` protects: text, and attribute values in quotes. What it does not,
+by design:**
+
+| Where | Why it passes | Write instead |
+|---|---|---|
+| an unquoted attribute — `` htms`<a href=${x}>` `` | a space in `x` starts a new attribute | quote it: `href="${x}"` |
+| a URL — `href="${url}"` | `javascript:…` has nothing to escape | check the scheme yourself |
+| inside a literal handler — `onclick="go('${x}')"` | the browser decodes `&#39;` back into a quote | `on: { e: 'click', fn }` |
+
+Every HTML write of µ goes through one replaceable function, `µ.hw(el, value)`
+(the seam): the `html` helper, the parser and the content of
+`insert`/`before`/`after`. The core ships no Trusted Types policy; an add-on
+can replace `µ.hw` to write through one and to make µ accept a `TrustedHTML`.
+
+---
+
+## Requests with progress
+
+`µ.ax` is a promise around `XMLHttpRequest`, so it can report progress, which
+`fetch` cannot do for uploads.
+
+```js
+const bar = µ('#bar')
+const req = µ.ax({
+  url: '/upload', method: 'POST', data: formData,      // FormData: files travel as is
+  up: e => e.lengthComputable && µ(bar, { attr: { value: e.loaded / e.total } }),
+  progress: e => {},                                    // download progress, same event
+})
+µ('#cancel', { on: { e: 'click', fn: () => req.abort(), once: true } })
+
+try {
+  const { response } = await req                        // JSON parsed when it parses
+} catch ({ status, response }) {
+  // status 0: aborted, network error or timeout. 4xx/5xx: response is the body
+}
+```
+
+- `up` is attached only when you pass it (an upload listener can force a CORS
+  preflight).
+- `req.xhr` and `req.abort()` exist from the first moment; a late `abort()`
+  does nothing.
+- `responseType: 'blob' | 'arraybuffer' | 'json' | 'document'` hands
+  `xhr.response` back untouched; `credentials: true` sets `withCredentials`.
+- Chains are plain `await`s, one after the other; `Promise.all` for parallel.
+- No success/error callbacks: that is the promise.
+
+---
+
 ## Versioning & compatibility
 
 Mode follows semver: a patch fixes, a minor adds or fixes without removing anything,
@@ -206,6 +275,7 @@ a major may remove or change documented behavior. Pin `@2` and you get every 2.x
 
 | Release | Compatibility note |
 |---|---|
+| 2.4.0 | Additive: `css` variables, `on` options and delegation, `before`/`remove`/`empty`, `htms`, the seam `µ.hw`, `µ.ax` progress/abort. One behavior change: `after` (and the new `before`) with no element to anchor return `null` (was `false`). `µ.t` is unchanged and legacy. |
 | 2.3.0 | Behavior changes (all fixes of what nobody meant), in short: see the table below. Nothing removed. |
 | 2.3.0 + microtools 1.0.0 | microtools 1.0.0 works with core 2.3.0 unless the page already defines a non-Mode `window.µ`; in that case the tool does not start and prints nothing (before 2.3.0 the same page broke the other library instead). Upgrade the tool to ≥1.0.1. |
 | 2.2.0 | `attr` explicit writes now iterate NodeLists (were first-element-only, against the documented contract); `insert` accepts Node/Array/NodeList/fragment (were silently ignored) and, on a set of targets, inserts into the first (was a TypeError). Nothing removed; single-element behavior unchanged. |
@@ -228,6 +298,21 @@ a major may remove or change documented behavior. Pin `@2` and you get every 2.x
 | no way to ask which Mode is loaded | `µ.version` |
 | `stop({ clear })` dropped entries that kept running (a forked queue) | dropped entries never run; their promises resolve |
 | move on an empty set threw or never settled | it resolves at once |
+
+2.4.0 in one table:
+
+| Was | Now |
+|---|---|
+| `css: { '--gap': '4px' }` did nothing | it sets the variable; `null`/`''` remove it |
+| `on` was always a bubble listener, no options | the entry is the options object: `sel`, `signal`, `once`, `passive`, `capture` |
+| delegating meant `µ.t(e, sel)`, which stops propagation | `on: { e, sel, fn(e, el) }` leaves the event alone |
+| `after` took only a node | `after` and `before` take what `insert` takes |
+| `after` with no element returned `false` | `null`, and the following keys are skipped |
+| removing an element kept its atom bindings alive | `remove`/`empty` release them |
+| `µ.ax` had no progress and no way to cancel | `progress`, `up`, `.abort()`, `.xhr`, `responseType`, `credentials` |
+| a 4xx rejection lost the parsed body | it carries `response` |
+| `['sel', document]` threw | `document` is a container |
+| List and Move missed the core behind a foreign `µdom` | they find the core by fingerprint |
 
 Details in the [CHANGELOG](CHANGELOG.md).
 

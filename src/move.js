@@ -330,7 +330,7 @@ function register(core) {
     const prev = core._ext
     core._ext = (_el) => {
         const base = typeof prev === 'function' ? prev(_el) : {}
-        if (!NodeList.prototype.isPrototypeOf(_el) && !Array.isArray(_el)) return Object.assign(base, install(_el))
+        if (Object.prototype.toString.call(_el) !== '[object NodeList]' && !Array.isArray(_el)) return Object.assign(base, install(_el)) // realm-free check
         // a set fans out per element: animations return Promise.all, reads answer from the first
         const per = [..._el].map(install)
         for (const k in install()) base[k] = p => {
@@ -341,7 +341,9 @@ function register(core) {
     }
     return true
 }
-register(typeof window !== 'undefined' ? window.µdom ?? window.µ : undefined) // the family's home first
+// the core by fingerprint (a function with l, e, d), µdom first: a foreign µdom doesn't hide a sane µ
+const isCore = c => typeof c === 'function' && !!(c.l && c.e && c.d)
+register(typeof window !== 'undefined' ? [window.µdom, window.µ].find(isCore) : undefined)
 
 export default install
 export { install, register }

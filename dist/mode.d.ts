@@ -12,11 +12,12 @@
 /**
  * Any value accepted as a target by µ. Any `Element` counts (HTML, SVG, MathML,
  * elements from another frame). An `HTMLCollection` is snapshotted into an array
- * at the call. `[selector, container]` scopes the query to `container`.
+ * at the call. `[selector, container]` scopes the query to `container` (an
+ * element, a selector, or `document`).
  */
 export type ModeSelector =
-  | string | Element | NodeList | HTMLCollection | Element[]
-  | [string, string | Element];
+  | string | ModeHtms | Element | NodeList | HTMLCollection | Element[]
+  | [string, string | Element | Document];
 
 /** The value held as the working selection: one element, a set, or nothing (null). */
 export type ModeTarget = Element | NodeList | Element[] | null;
@@ -34,6 +35,9 @@ export type ModeResult = any;
 /** Generic DOM event handler */
 export type ModeEventHandler = (event: Event) => void;
 
+/** Handler of a delegated `on` entry: `el` is the descendant that matched `sel`. */
+export type ModeDelegatedHandler = (event: Event, el: Element) => void;
+
 /**
  * The atom protocol: any object exposing `get()` and `sub()` is a reactive
  * source. Passing one as a helper value binds it — µ keeps that helper in sync
@@ -50,6 +54,19 @@ export type Bindable<T> = T | Atom<T>;
 /** Content accepted by `text` / `html`: strings, finite numbers, bigints, or an atom of those. */
 export type ModeContent = Bindable<string | number | bigint>;
 
+/**
+ * What `htms` returns: a `String` object µ treats as HTML whose interpolations
+ * are already escaped. Nested in another `htms`, it is not escaped again.
+ */
+export interface ModeHtms extends String {}
+
+/**
+ * Content accepted by `insert`, `before` and `after`: an HTML string (or `htms`),
+ * a `Node` (element incl. SVG, text node, fragment), or a list of nodes (moved, in
+ * order, from a snapshot).
+ */
+export type ModeNodeContent = string | ModeHtms | Node | Node[] | NodeList | HTMLCollection;
+
 // ---------------------------------------------------------------------------
 // `on` command
 // ---------------------------------------------------------------------------
@@ -65,22 +82,42 @@ export interface ModeDelegatedListener {
 }
 
 /**
- * Config object for the `on` command.
+ * Config object for the `on` command. The entry itself is the options object
+ * handed to `addEventListener`: without `sel`/`signal`/`once`/`passive`/`capture`
+ * it behaves as before 2.4.0 (bubble phase; the browser dedupes the same `fn`).
  *
  * @example
  * µ('#btn', { on: { e: 'click', fn: (e) => console.log(e) } })
  *
  * @example
- * // Delegated listener
- * µ('#list', { on: { e: 'click', fn: handler, l: { fn: childHandler, tg: µ('.item') } } })
+ * // Delegation: one listener on the host; the event is left untouched
+ * µ('#list', { on: { e: 'click', sel: '.row', fn: (e, row) => open(row) } })
+ *
+ * @example
+ * // Removable
+ * const ac = new AbortController()
+ * µ(panel, { on: { e: 'keydown', fn: onKey, signal: ac.signal } })
+ * ac.abort()
  */
 export interface ModeOnConfig {
   /** Event name or list of event names */
   e: string | string[];
-  /** Handler attached to the current selection */
-  fn: ModeEventHandler;
-  /** Optional delegated listener(s) attached to a specific target element */
+  /** Handler attached to the current selection. With `sel`, it receives `(event, matchedEl)`. */
+  fn?: ModeEventHandler | ModeDelegatedHandler;
+  /** Listener(s) attached to another target `tg` (the options below apply too) */
   l?: ModeDelegatedListener | ModeDelegatedListener[];
+  /**
+   * Delegation: `fn(e, el)` runs when the event starts inside a descendant of the
+   * target matching `sel` (`el`: the closest match). No `preventDefault`, no
+   * `stopPropagation`. Survives re-renders of the content.
+   */
+  sel?: string;
+  /** `abort()` removes the listener, delegated or not. Leave the key out rather than passing `null` (the browser throws). */
+  signal?: AbortSignal;
+  /** One call of `fn`. With `sel`: the first matching event, then the listener leaves that host. */
+  once?: boolean;
+  passive?: boolean;
+  capture?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -88,14 +125,16 @@ export interface ModeOnConfig {
 // ---------------------------------------------------------------------------
 
 /**
- * Map of camelCase CSS properties to their string values.
+ * Map of camelCase CSS properties to their values. A `--` key is a custom
+ * property (written with `setProperty`). `null` clears: on a `--` key it
+ * removes the variable (`''` too), on a normal key it clears the property.
  *
  * @example
  * µ('.box', { css: { backgroundColor: 'red', display: 'none' } })
+ * µ(':root', { css: { '--gap': '8px' } })
+ * µ(document.documentElement, { css: themeAtom })   // reactive theming
  */
-export type ModeCSSCommand = {
-  [K in keyof CSSStyleDeclaration]?: string;
-} & Record<string, string>;
+export type ModeCSSCommand = Record<string, string | number | null | undefined>;
 
 // ---------------------------------------------------------------------------
 // `classes` / `clss` command
@@ -194,7 +233,7 @@ export interface ModeCommands {
    * strings (NaN/±Infinity are ignored). An `Atom` keeps it updated. `null` /
    * `'get'` read the first element's innerHTML.
    */
-  html?: ModeContent | null | 'get';
+  html?: ModeContent | ModeHtms | null | 'get';
 
   /**
    * Set `textContent` of the selection. Finite numbers and bigints are coerced
@@ -218,7 +257,25 @@ export interface ModeCommands {
    * - Array / NodeList / HTMLCollection of nodes → appended in order from a snapshot (nodes move)
    * Not bindable: an atom here does nothing (insert accumulates).
    */
-  insert?: string | Node | Node[] | NodeList | HTMLCollection;
+  insert?: ModeNodeContent;
+
+  /**
+   * Insert content (what `insert` takes) as the previous sibling of the first
+   * element. The selection stays on the element. No element to anchor → `null`
+   * and the following keys skip.
+   */
+  before?: ModeNodeContent;
+
+  /**
+   * Take the element (each of a set) out of the DOM. Runs only with a truthy
+   * value (`remove: 1`); `false`/`undefined`/`null`/`0`/`''` do nothing. Releases
+   * the atom bindings µ made on it and its descendants (not `list:` registries,
+   * not `on` listeners: use `signal`).
+   */
+  remove?: unknown;
+
+  /** Clear the element's content (each of a set). Truthy only, like `remove`; releases the descendants' bindings. */
+  empty?: unknown;
 
   /** Attach one or more event listeners to the selection. Not bindable. */
   on?: ModeOnConfig | ModeOnConfig[];
@@ -268,8 +325,12 @@ export interface ModeCommands {
   /** Collect direct child elements, optionally filtered by a selector */
   childs?: string | null;
 
-  /** Insert `node` immediately after the current (single) element; the selection stays on the element */
-  after?: Node;
+  /**
+   * Insert content (what `insert` takes) as the next sibling of the first
+   * element; the selection stays on the element. No element to anchor → `null`
+   * and the following keys skip.
+   */
+  after?: ModeNodeContent;
 
   /** Return filtered `children` of a single element */
   children?: string | null;
@@ -356,7 +417,22 @@ export interface ModeAjaxOptions {
   headers?: Record<string, string>;
   /** Request timeout in milliseconds */
   timeout?: number;
+  /** Download progress: the native ProgressEvent */
+  progress?: (e: ProgressEvent) => void;
+  /** Upload progress: attached only when passed (an upload listener can force a CORS preflight) */
+  up?: (e: ProgressEvent) => void;
+  /** Anything but `'text'`: `response` is `xhr.response`, untouched */
+  responseType?: XMLHttpRequestResponseType;
+  /** Sets `withCredentials` */
+  credentials?: boolean;
 }
+
+/** What `µ.ax` returns: the promise, with the request and a way to cancel it from the first moment. */
+export type ModeAjaxRequest<T = unknown> = Promise<ModeAjaxResponse<T>> & {
+  xhr: XMLHttpRequest | undefined;
+  /** Rejects the promise with `status: 0`; after the request settled, does nothing. */
+  abort(): void;
+};
 
 export interface ModeAjaxResponse<T = unknown> {
   response: T;
@@ -368,6 +444,8 @@ export interface ModeAjaxError {
   error: string;
   status: number;
   xhr: XMLHttpRequest;
+  /** On a rejection by status (4xx/5xx): the body, parsed as on success */
+  response?: unknown;
 }
 
 // ---------------------------------------------------------------------------
@@ -538,8 +616,11 @@ declare namespace µ {
   function d(event: Event | CustomEvent, element?: EventTarget | null): boolean | null;
 
   /**
-   * Call `preventDefault()` + `stopPropagation()` on the event, then return
-   * `event.target` (or the closest ancestor matching `selector`).
+   * Legacy. Call `preventDefault()` + `stopPropagation()` on the event, then return
+   * `event.target` (or the closest ancestor matching `selector`). It always stops
+   * propagation; to delegate, use `on: { e, sel, fn(e, el) }`.
+   *
+   * @deprecated Kept unchanged for existing code; write `on` with `sel` instead.
    *
    * @example
    * btn.addEventListener('click', (e) => {
@@ -576,6 +657,8 @@ declare namespace µ {
    * - POST/PUT/PATCH: `data` is sent as JSON (or raw FormData)
    * - Automatically parses JSON responses
    * - Always settles: timeout, abort and network errors reject
+   * - `progress` / `up` report download / upload; the returned promise carries
+   *   `.xhr` and `.abort()`
    *
    * @example
    * const { response } = await µ.ax({ url: '/api/items', method: 'GET' })
@@ -588,7 +671,28 @@ declare namespace µ {
    *   headers: { 'X-CSRF-Token': token },
    * })
    */
-  function ax<T = unknown>(options: ModeAjaxOptions): Promise<ModeAjaxResponse<T>>;
+  function ax<T = unknown>(options: ModeAjaxOptions): ModeAjaxRequest<T>;
+
+  /**
+   * The tag that escapes: literal parts stay HTML, every interpolation is escaped
+   * (`& < > " '`). A nested `htms` is not escaped again; an array is joined with
+   * nothing; `null`/`undefined` → empty. Protects text and QUOTED attribute values
+   * only: not unquoted attributes, not URLs (`javascript:`), not the inside of a
+   * literal handler.
+   *
+   * @example
+   * µ('#list', { html: µ.htms`<ul>${items.map(i => µ.htms`<li>${i}</li>`)}</ul>` })
+   */
+  function htms(strings: TemplateStringsArray, ...values: unknown[]): ModeHtms;
+
+  /**
+   * The HTML seam: every HTML write of µ (`html`, the parser, the content of
+   * `insert`/`before`/`after`) goes through it. Default: writes `el.innerHTML`
+   * when `value` is a string and returns `true`; otherwise returns `false` and µ
+   * treats the value as not HTML. Replace it to write differently or to accept a
+   * value that is not a string (a `TrustedHTML`).
+   */
+  let hw: (el: Element, value: unknown) => boolean;
 
   /**
    * Extension hook (internal). Extensions compose here by wrapping the previous
@@ -637,6 +741,9 @@ declare global {
  * convenience (escape sequences are NOT processed, so write real newlines).
  */
 export declare const html: typeof String.raw;
+
+/** The tag that escapes (same as `µ.htms`). */
+export declare const htms: typeof µ.htms;
 
 export default µ;
 export { µ };

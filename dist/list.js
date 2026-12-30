@@ -4,7 +4,7 @@
  * (c) 2025 Silvio Corigliano · https://microdom.dev/mode-js
  */
 var isAtom = (x) => !!x && typeof x.get === "function" && typeof x.sub === "function";
-var isList = (e) => NodeList.prototype.isPrototypeOf(e);
+var isList = (e) => Object.prototype.toString.call(e) === "[object NodeList]";
 var _regs = /* @__PURE__ */ new WeakMap();
 function mountList(host, cfg) {
   if (!isAtom(cfg.source)) throw new Error("\xB5 list: source must speak the atom protocol");
@@ -75,7 +75,8 @@ function register(core) {
   };
   return true;
 }
-register(typeof window !== "undefined" ? window.\u00B5dom ?? window.\u00B5 : void 0);
+var isCore = (c) => typeof c === "function" && !!(c.l && c.e && c.d);
+register(typeof window !== "undefined" ? [window.\u00B5dom, window.\u00B5].find(isCore) : void 0);
 export {
   mountList as list,
   register

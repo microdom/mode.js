@@ -4,7 +4,7 @@
  */
 
 const isAtom = x => !!x && typeof x.get === 'function' && typeof x.sub === 'function'
-const isList = e => NodeList.prototype.isPrototypeOf(e)
+const isList = e => Object.prototype.toString.call(e) === '[object NodeList]' // realm-free
 
 // Per-host cleanup registry (WeakMap: no expandos, entries die with the element)
 const _regs = new WeakMap()
@@ -86,6 +86,8 @@ function register(core) {
   }
   return true
 }
-register(typeof window !== 'undefined' ? window.µdom ?? window.µ : undefined) // the family's home first
+// the core by fingerprint (a function with l, e, d), µdom first: a foreign µdom doesn't hide a sane µ
+const isCore = c => typeof c === 'function' && !!(c.l && c.e && c.d)
+register(typeof window !== 'undefined' ? [window.µdom, window.µ].find(isCore) : undefined)
 
 export { mountList as list, register }

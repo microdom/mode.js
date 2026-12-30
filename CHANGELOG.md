@@ -1,5 +1,80 @@
 # Changelog
 
+## 2.4.0
+
+The whole phrase: the things that forced code out of µ now have a key. Everything
+is added; one return value changes (`after` with nothing to anchor), signed off.
+`µ.t` is untouched and becomes legacy.
+
+**Added**
+- **`css` writes custom properties.** A `--` key goes through `setProperty`;
+  `null` or `''` removes the variable. Bound to an atom holding a dict of variables,
+  it is reactive theming in one phrase: `µ(root, { css: theme })`. Normal keys are
+  unchanged (`color: null` clears the property, as before). Before, a `--` key
+  silently did nothing.
+- **`on` takes options and delegates.** The entry itself is the options object
+  handed to `addEventListener`: `signal`, `once`, `passive`, `capture` reach the
+  browser, also in the `l/tg` form. **`sel`** delegates: one listener on the target,
+  `fn(e, el)` runs when the event starts inside a descendant matching `sel` (`el`:
+  the closest match), the event untouched — no `preventDefault`, no
+  `stopPropagation` — and it survives re-renders. `once` with `sel`: `fn` runs for
+  the first matching event, then the listener leaves that host (a non-matching
+  event does not consume it). Without the new keys an entry behaves as before,
+  including the browser's dedupe of the same function. Leave `signal` out rather
+  than passing `null` (the browser throws).
+- **`before`, `remove`, `empty`.** `before` mirrors `after`, and both now take
+  what `insert` takes (HTML string, `htms`, Node, list of nodes; `after` took only a
+  node); on a set, the first element anchors. `remove` takes the element (each of a
+  set) out of the DOM; `empty` clears it. Both run only with a truthy value —
+  `false`, `undefined`, `null`, `0`, `''` do nothing — and **release the atom
+  bindings µ made** on what leaves (a binding shared by a set goes with its last
+  element). They do not release `list:` registries nor `on` listeners (`signal` is
+  for those). An extension that defines these names still wins.
+- **`htms`**, the tag that escapes (named export, and `µ.htms` in every build).
+  Literal parts stay HTML, interpolations are escaped; a nested `htms` is not
+  escaped again; an array is joined with nothing; `null`/`undefined` → empty. It
+  enters wherever a string does. It protects text and quoted attribute values; it
+  does **not** protect an unquoted attribute, a URL (`javascript:`), or the inside of
+  a literal handler — stated in the README and fixed by tests. `html` is unchanged
+  (`String.raw`, escapes nothing).
+- **The HTML seam `µ.hw(el, value)`.** Every HTML write of µ — the `html` helper,
+  the parser and the content of `insert`/`before`/`after` — goes through one
+  replaceable function. The default writes `innerHTML` for strings; a replacement can
+  change how µ writes and make it accept a value that is not a string (a
+  `TrustedHTML`). The core ships no Trusted Types policy.
+- **`µ.ax`: progress, cancel, and what was missing.** `progress(e)` (download) and
+  `up(e)` (upload; attached only when passed). The returned promise carries `.xhr`
+  and `.abort()` from the first moment: `abort()` rejects with `status: 0`, a late one
+  does nothing. `responseType` (`response` is `xhr.response`, `responseText` is never
+  read) and `credentials` (`withCredentials`). A rejection by status carries
+  `response`, the body parsed as on success. Without `XMLHttpRequest` it still
+  returns a rejected promise.
+- `['sel', document]` is a valid container (it threw).
+
+**Behavior change**
+- `after` (and the new `before`) with no element to anchor return `null` (was
+  `false`), and the following keys are skipped: "no result is `null`, always".
+  An element without a parent still throws.
+
+**Fixed**
+- Mode List and Mode Move find the core by fingerprint among `window.µdom` and
+  `window.µ`: a foreign `µdom` no longer hides a sane core in `µ` ("core not found").
+- The NodeList checks in List and Move are realm-free (a NodeList from an iframe fans
+  out).
+- A malformed array target no longer prints `Array error` (it still gives nothing).
+
+**Legacy**
+- `µ.t` is unchanged — it always stops propagation. Existing code keeps working;
+  new code delegates with `on: { e, sel, fn }`.
+
+Sizes (gzip -9, no filename header), 2.3.0 → 2.4.0: `mode.esm.min.js` 7,522 → 8,669 B
+min, 3,165 → 3,687 B gz; `mode.min.js` 7,488 → 8,624 B, 3,147 → 3,667 B gz;
+`list.min.js` 1,586 → 1,664 B, 875 → 918 B gz; `move.min.js` 5,858 → 5,935 B,
+2,000 → 2,039 B gz; `atom` and `data` unchanged. By piece, in the core (min / gz):
+`css` +43 / +21; `on` +162 / +88 (of which `once` with `sel` +75 / +30); `before` /
+`remove` / `empty` +478 / +185 (of which releasing bindings +153 / +70); `htms`
++206 / +109; the seam +38 / +31; `µ.ax` +256 / +116; cleanups −31 / −20.
+
 ## 2.3.0
 
 The sand sweep: one minor that fixes everything a full audit of the core found

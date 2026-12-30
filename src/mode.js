@@ -12,6 +12,12 @@ function isList(e) { return tag(e) === '[object NodeList]' }
 function isColl(e) { return tag(e) === '[object HTMLCollection]' }
 function isStr(e) { return typeof e === 'string' || e instanceof String }
 function isHtml(e) { return e[0] === "<" && e[e.length - 1] === ">" }
+// htms`…`: literal parts stay HTML, interpolations are escaped (arrays item by item, joined
+// with nothing; a nested htms is not escaped twice). The result is a String object, so it
+// enters µ wherever a string does. Safe in text and in QUOTED attribute values only.
+class Htms extends String {}
+const esc = v => isArr(v) ? v.map(esc).join('') : v instanceof Htms ? v : String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+const htms = (s, ...v) => new Htms(String.raw(s, ...v.map(esc)))
 // Atom protocol: any object exposing .get() and .sub() is a reactive source.
 function isAtom(e) { return !!e && typeof e.get === 'function' && typeof e.sub === 'function' }
 // only helpers where re-running means "set again" can be bound to an atom
@@ -19,7 +25,7 @@ const BINDABLE = ['text', 'html', 'value', 'css', 'attr', 'classes', 'clss']
 // element -> { helper: unsubscribe } — re-binding a key releases the old subscription
 const _µregs = new WeakMap()
 function µ(el, fns) {
-    const tr = (s) => s.replace(/^\s\s*/, '').replace(/\s\s*$/, '').replace(/[\r\n]+/g, ' ').replace(/>\s+</g, '><')
+    const tr = (s) => s.trim().replace(/[\r\n]+/g, ' ').replace(/>\s+</g, '><')
     const arr =  ( b , n=null) => n? n=='array'? Array.from(b) : Object[n](b) : Object.entries(b)
     const isSet = e => isList(e) || isArr(e)
     const set = () => isSet(_el) ? [..._el] : [_el]
@@ -33,7 +39,7 @@ function µ(el, fns) {
         html, text, value,
         insert, on, each, proceed, find,
         css, classes, clss, attr,
-        prev, next, parents, childs, after, children,
+        prev, next, parents, childs, after, before, children, remove, empty,
         last, first, siblingsAll, siblings, filter, wrap,
     }, ext)
     if (!!fns) {
@@ -60,12 +66,14 @@ function µ(el, fns) {
             const prev = _µregs.get(el)?.[fn]
             if (prev && !released.has(prev)) { released.add(prev); prev() }
         }
-        const off = fn === 'value' ? bindValue(a) : a.sub(v => {
+        const sub = fn === 'value' ? bindValue(a) : a.sub(v => {
             if (fn === 'text' || fn === 'html') return __[fn](String(v ?? ''))
             if (v == null) return // dict helpers (css/attr/clss…): null is not a valid command
             if (fn === 'attr') { v = { ...v }; for (const k in v) v[k] ??= undefined } // a bind can't read: null removes
             __[fn](v)
         })
+        const off = () => sub()
+        off.n = els.length // a set shares one subscription: free() releases it with the last element
         for (const el of els) {
             const reg = _µregs.get(el) || {}
             reg[fn] = off
@@ -98,8 +106,8 @@ function µ(el, fns) {
             let s, c
             if (isStr(e[1])) {
                 c = document.querySelector(e[1])
-            } else if (isEl(e[1])) {
-                c = e[1]
+            } else if (isEl(e[1]) || e[1]?.nodeType === 9) {
+                c = e[1] // an element or the document
             }
             if (isStr(e[0])) {
                 s = e[0]
@@ -108,7 +116,6 @@ function µ(el, fns) {
             if (isEl(e[0])) {
                 return e
             }
-            return console.error('Array error')
         } else if (isStr(e)) {
             const s = e.trim()
             // HTML strings reach the parser raw (only trimmed) so <pre>/<textarea>
@@ -116,6 +123,7 @@ function µ(el, fns) {
             if (isHtml(s)) return parseHTML(s)
             return sel(tr(e), document)
         }
+        return parseHTML(e) // a value only the HTML seam accepts (e.g. TrustedHTML); else undefined
     }
 // Helpers
     // Numeric coercion: finite numbers and bigints pass as strings; NaN and
@@ -128,8 +136,7 @@ function µ(el, fns) {
     function html(p) {
         if (p === null) return one()?.innerHTML ?? null
         p = numStr(p)
-        if (!isStr(p)) return
-        set().forEach(el => el.innerHTML = p)
+        set().forEach(el => µ.hw(el, p))
     }
     function text(p) {
         if (p === null) return one()?.textContent ?? null
@@ -151,30 +158,65 @@ function µ(el, fns) {
     }
     function parseHTML(p) {
         const t = document.createElement('template')
-        t.innerHTML = p.trim()
+        if (!µ.hw(t, p)) return
         const c = t.content
         return c.childElementCount === 1 ? c.firstElementChild : c
     }
-    function insert(p) {
-        // a node lives in one place: on a set, the first element receives it
-        const h = one()
-        if (!h) return
-        // any DOM content: string, Node (element incl. SVG, text, fragment), or a list of nodes
-        if (isStr(p)) { p = p.trim(); if (isHtml(p)) h.append(parseHTML(p)) }
-        else if (isSet(p) || isColl(p)) h.append(...[...p]) // snapshot: nodes move, live lists shrink
-        else if (p?.nodeType) h.appendChild(p)
+    // DOM content for insert/before/after: an HTML string, a Node (element incl. SVG, text,
+    // fragment), a list of nodes (snapshot into a fragment: nodes move, live lists shrink),
+    // or a value only the HTML seam accepts
+    function node(p) {
+        if (isStr(p)) return isHtml(p = p.trim()) ? parseHTML(p) : undefined
+        if (isSet(p) || isColl(p)) { const f = document.createDocumentFragment(); f.append(...[...p]); return f }
+        return p?.nodeType ? p : parseHTML(p)
     }
+    // a node lives in one place: on a set, the first element receives it (or anchors it)
+    function insert(p) {
+        const h = one(), n = h && node(p)
+        if (n) h.append(n)
+    }
+    // after/before: no element to anchor on → null (the keys that follow skip)
+    function adj(p, a) {
+        const h = one()
+        if (!isEl(h)) return null
+        const n = node(p)
+        if (n) h.parentNode.insertBefore(n, a ? h.nextSibling : h)
+    }
+    function after(p) { return adj(p, 1) }
+    function before(p) { return adj(p) }
+    // remove/empty run only with a truthy value (null reads elsewhere in Mode: never destroy);
+    // they release the atom bindings µ made on what leaves (element and descendants);
+    // a binding shared by a set goes with its last element
+    function cut(p, r) {
+        if (p) set().forEach(e => {
+            for (const n of r ? [e, ...e.querySelectorAll('*')] : e.querySelectorAll('*')) {
+                const g = _µregs.get(n)
+                _µregs.delete(n)
+                for (const k in g) --g[k].n || g[k]()
+            }
+            r ? e.remove() : e.replaceChildren()
+        })
+    }
+    function remove(p) { cut(p, 1) }
+    function empty(p) { cut(p) }
+    // the entry is the options object: signal/once/passive/capture reach the browser as is.
+    // sel delegates: one listener on the host, fn(e, el) runs when the event starts inside a
+    // descendant matching sel (once + sel: fn runs for the first matching event, then the
+    // listener leaves that host; a non-matching event does not consume it)
     function on(p) {
-        const add = (e, fn, el = null) => {
-            el = !!el ? el : _el
-            isSet(el) ? el.forEach(l => l.addEventListener(e, fn, false)) :
-                el.addEventListener(e, fn, false)
+        const del = (fn, h, o) => function w(e) {
+            const m = e.target.closest?.(o.sel)
+            if (m && m !== h && h.contains(m)) { o.once && h.removeEventListener(e.type, w, o); fn(e, m) }
+        }
+        const add = (e, fn, el, o) => {
+            if (fn) (isSet(el ||= _el) ? [...el] : [el]).forEach(h =>
+                h.addEventListener(e, o.sel ? del(fn, h, o) : fn, o.sel ? { ...o, once: !1 } : o))
         }
         const on = (o) => {
             if (o.e)
-                isArr(o.e) ? o.e.forEach(n => add(n, o.fn)) : add(o.e, o.fn)
+                isArr(o.e) ? o.e.forEach(n => add(n, o.fn, 0, o)) : add(o.e, o.fn, 0, o)
             if (o.l) {
-                isArr(o.l) ? o.l.forEach(n => add(o.e, n.fn, n.tg)) : add(o.e, o.l.fn, o.l.tg)
+                isArr(o.l) ? o.l.forEach(n => add(o.e, n.fn, n.tg, o)) : add(o.e, o.l.fn, o.l.tg, o)
             }
         }
         isArr(p) ? p.forEach(e => on(e)) : on(p)
@@ -193,8 +235,9 @@ function µ(el, fns) {
         _el.forEach(el => all ? found.push(...el.querySelectorAll(s)) : found.push(el.querySelector(s) || []))
         pick(found.flat())
     }
+    // custom properties (--x) go through setProperty; null, undefined or '' removes them
     function css(p) {
-        for (const [k, v] of Object.entries(p ?? {})) set().forEach(el => el.style[k] = v)
+        for (const [k, v] of Object.entries(p ?? {})) set().forEach(el => /^--/.test(k) ? el.style.setProperty(k, v ?? '') : el.style[k] = v)
     }
     function classes(p) {
         const first = one()
@@ -264,10 +307,6 @@ function µ(el, fns) {
     function childs(p) {
         pick(isEl(_el) ? [..._el.childNodes].filter(e => isEl(e) && (!p || e.matches(p))) : [])
     }
-    function after(p) {
-        if (!isEl(_el)) return false
-        _el.parentNode.insertBefore(p, _el.nextSibling);
-    }
     function children(p) {
         pick(isEl(_el) ? [..._el.children].filter(c => !p || c.matches(p)) : [])
     }
@@ -301,6 +340,11 @@ function µ(el, fns) {
 }
 //////// HELPERS
 µ.version = version
+µ.htms = htms
+// the HTML seam: every HTML write of µ (html, parsing, insert/before/after) goes through
+// µ.hw(el, value), which writes and returns true, or returns false for a value it refuses.
+// A plug-in (Trusted Types, a sanitizer) replaces it; the default takes strings only.
+µ.hw = (el, v) => isStr(v) && (el.innerHTML = v, !0)
 µ.e = ( e , d=null , b = !0 )=> b? new CustomEvent( e, { detail: d, bubbles: b }):new Event(e)
 µ.l = ( n , e , fn, o ) => n.addEventListener(e, fn, o)
 µ.d =  ( e, n=null  )=> n ? n.dispatchEvent(e) : null
@@ -308,9 +352,12 @@ function µ(el, fns) {
 µ.a = ( b , t=null) => t? t=='array'? Array.from(b) : Object[t](b) : Object.entries(b)
 // t= Object types ( keys, values)
 µ.ar =µ.a
+// The promise carries xhr and abort() from the first moment; xhr is still created inside it,
+// so a missing XMLHttpRequest rejects instead of throwing.
 µ.ax = ( options ) =>{
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
+  let xhr
+  const p = new Promise((resolve, reject) => {
+    xhr = new XMLHttpRequest();
     const method = options.method ? options.method.toUpperCase() : 'GET';
     let url = options.url || '';
     const isGet = method === 'GET';
@@ -331,19 +378,26 @@ function µ(el, fns) {
     if (options.timeout) {
       xhr.timeout = options.timeout;
     }
+    // a non-text responseType (blob, arraybuffer, json…) answers with xhr.response untouched
+    const { responseType: rt, credentials, progress, up } = options
+    const raw = rt && rt !== 'text'
+    if (raw) xhr.responseType = rt
+    if (credentials) xhr.withCredentials = true
+    if (progress) xhr.onprogress = progress
+    if (up) xhr.upload.onprogress = up // only when asked: an upload listener forces a CORS preflight
 
     xhr.onload = () => {
       const isSuccess = xhr.status >= 200 && xhr.status < 300;
-      let response = xhr.responseText;
+      let response = raw ? xhr.response : xhr.responseText;
 
-      try {
+      if (!raw) try {
         response = JSON.parse(response);
       } catch (e) { /* Not JSON */ }
 
       if (isSuccess) {
         resolve({ response, status: xhr.status, xhr });
       } else {
-        reject({ error: xhr.statusText, status: xhr.status, xhr });
+        reject({ error: xhr.statusText, status: xhr.status, xhr, response }); // the body, parsed as on success
       }
     };
 
@@ -362,6 +416,7 @@ function µ(el, fns) {
     }
     xhr.send(payload);
   });
+  return Object.assign(p, { xhr, abort: () => xhr?.abort() })
 }
 // µ is the only global; html is a named export (String.raw for tagged-template
 // highlighting — µ itself takes plain strings).
@@ -375,5 +430,5 @@ window.µdom ??= µ
 }
 
 export default µ
-export { html }
+export { html, htms }
 export { µ }
